@@ -58,7 +58,7 @@ const chip = (v, good = 'up') => {
 };
 const empty = (msg) => `<li class="list-none text-center text-body-md text-light-on-surface-variant py-gutter-xl">${msg}</li>`;
 const field = (label, name, attrs = '', val = '') => `<label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">${label}</span><input name="${name}" value="${esc(val)}" ${attrs} class="${INP}"></label>`;
-const brand = () => `<div class="flex items-center gap-gutter-sm"><div class="w-8 h-8 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', 18, 1)}</div><span class="font-headline text-headline-sm">SakuKu</span></div>`;
+const brand = () => `<div class="flex items-center gap-gutter-sm"><div class="w-8 h-8 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', 18, 1)}</div><span class="font-headline text-headline-sm">Future Money Project</span></div>`;
 
 function modal(title, body) {
   const el = document.createElement('div');
