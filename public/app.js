@@ -160,7 +160,7 @@ const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transact
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
 function shell(active) {
-  $('#app').innerHTML = `<div class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row">
+  $('#app').innerHTML = `<div class="mx-auto w-full max-w-[1280px] min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
     <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<button type="button" id="menu-btn" aria-label="Buka menu navigasi" class="inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant">${ico('menu')}</button></header>
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 lg:sticky lg:top-0 lg:h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
@@ -177,8 +177,8 @@ function shell(active) {
       </div>
     </aside>
     <main class="flex-1 min-w-0 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-0 lg:h-[clamp(120px,17vh,190px)] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
-        <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 60%">
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-[150px] lg:aspect-[9/2] lg:max-h-[26vh] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
+        <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 55%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-gutter-md">
           <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant focus-within:border-light-primary w-full sm:w-80">
@@ -226,13 +226,13 @@ async function viewDashboard() {
   shell('dashboard');
   const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=3')]);
   const k = s.kpi;
-  const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg tabular-nums">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
+  const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg lg:text-[22px] xl:text-[24px] tabular-nums truncate">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
   $('#view').innerHTML = `
   <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
     <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
-      <p class="font-headline text-headline-lg tabular-nums">${k.balance < 0 ? '-' : ''}${rp(k.balance)}</p>
+      <p class="font-headline text-headline-lg lg:text-[22px] xl:text-[24px] tabular-nums truncate">${k.balance < 0 ? '-' : ''}${rp(k.balance)}</p>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
     </article>
     ${kpi('Pemasukan', 'trending_up', 'text-success', rp(k.income), foot(chip(k.incomeChange), 'Bulan ini'))}
