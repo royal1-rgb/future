@@ -180,7 +180,7 @@ function shell(active) {
     </aside>
     <main class="flex-1 min-w-0 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
       <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-[150px] lg:aspect-[9/2] lg:max-h-[240px] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
-        <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 55%">
+        <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-gutter-md">
           <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant focus-within:border-light-primary w-full sm:w-80">
