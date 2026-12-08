@@ -1,0 +1,262 @@
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { q } = require('./db');
+
+const app = express();
+app.use(express.json({ limit: '100kb' }));
+app.use(cookieParser());
+
+const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const bad = (res, msg) => res.status(400).json({ error: msg });
+
+/* ---------- Auth ---------- */
+function secret() {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET belum diatur');
+  return process.env.JWT_SECRET;
+}
+function startSession(res, id) {
+  res.cookie('sk_token', jwt.sign({ uid: id }, secret(), { expiresIn: '30d' }), {
+    httpOnly: true, sameSite: 'lax', path: '/',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 30 * 24 * 3600 * 1000,
+  });
+}
+const auth = (req, res, next) => {
+  try { req.uid = jwt.verify(req.cookies.sk_token || '', secret()).uid; next(); }
+  catch { res.status(401).json({ error: 'Silakan masuk terlebih dahulu' }); }
+};
+
+app.post('/api/auth/register', ah(async (req, res) => {
+  const { name, email, password } = req.body || {};
+  if (!String(name || '').trim() || !/^\S+@\S+\.\S+$/.test(email || '') || (password || '').length < 8)
+    return bad(res, 'Nama, email valid, dan kata sandi minimal 8 karakter wajib diisi');
+  try {
+    const [u] = await q(
+      'insert into users(name,email,password_hash) values($1,$2,$3) returning id,name,email',
+      [String(name).trim().slice(0, 60), email.toLowerCase(), await bcrypt.hash(password, 10)]);
+    startSession(res, u.id);
+    res.json(u);
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Email sudah terdaftar' });
+    throw e;
+  }
+}));
+
+app.post('/api/auth/login', ah(async (req, res) => {
+  const { email, password } = req.body || {};
+  const [u] = await q('select * from users where email=$1', [String(email || '').toLowerCase()]);
+  if (!u || !(await bcrypt.compare(password || '', u.password_hash)))
+    return res.status(401).json({ error: 'Email atau kata sandi salah' });
+  startSession(res, u.id);
+  res.json({ id: u.id, name: u.name, email: u.email });
+}));
+
+app.post('/api/auth/logout', (req, res) => { res.clearCookie('sk_token', { path: '/' }); res.json({ ok: true }); });
+
+app.get('/api/auth/me', auth, ah(async (req, res) => {
+  const [u] = await q('select id,name,email from users where id=$1', [req.uid]);
+  if (!u) return res.status(401).json({ error: 'Sesi tidak valid' });
+  res.json(u);
+}));
+
+app.put('/api/settings', auth, ah(async (req, res) => {
+  const { name, currentPassword, newPassword } = req.body || {};
+  if (name !== undefined) {
+    if (!String(name).trim()) return bad(res, 'Nama wajib diisi');
+    await q('update users set name=$2 where id=$1', [req.uid, String(name).trim().slice(0, 60)]);
+  }
+  if (newPassword) {
+    if (newPassword.length < 8) return bad(res, 'Kata sandi baru minimal 8 karakter');
+    const [u] = await q('select password_hash from users where id=$1', [req.uid]);
+    if (!(await bcrypt.compare(currentPassword || '', u.password_hash))) return bad(res, 'Kata sandi saat ini salah');
+    await q('update users set password_hash=$2 where id=$1', [req.uid, await bcrypt.hash(newPassword, 10)]);
+  }
+  const [u] = await q('select id,name,email from users where id=$1', [req.uid]);
+  res.json(u);
+}));
+
+/* ---------- Transaksi ---------- */
+function parseTx(b = {}) {
+  const amount = Math.round(Number(b.amount));
+  const category = String(b.category || '').trim().slice(0, 40);
+  const note = String(b.note || '').trim().slice(0, 120);
+  const date = String(b.date || '');
+  if (!['income', 'expense'].includes(b.type)) return { error: 'Jenis transaksi tidak valid' };
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e13) return { error: 'Nominal harus lebih dari 0' };
+  if (!category) return { error: 'Kategori wajib diisi' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date))) return { error: 'Tanggal tidak valid' };
+  return { v: [b.type, amount, category, note, date] };
+}
+const TX_COLS = `id,type,amount::float8 amount,category,note,to_char(date,'YYYY-MM-DD') date`;
+
+app.get('/api/transactions', auth, ah(async (req, res) => {
+  const p = [req.uid];
+  let w = 'user_id=$1';
+  const { q: term, type, month } = req.query;
+  if (term) {
+    p.push('%' + String(term).replace(/[%_\\]/g, '\\$&') + '%');
+    w += ` and (note ilike $${p.length} or category ilike $${p.length})`;
+  }
+  if (['income', 'expense'].includes(type)) { p.push(type); w += ` and type=$${p.length}`; }
+  if (/^\d{4}-\d{2}$/.test(month || '')) { p.push(month); w += ` and to_char(date,'YYYY-MM')=$${p.length}`; }
+  const limit = Math.min(Math.max(+req.query.limit || 20, 1), 100);
+  const offset = Math.max(+req.query.offset || 0, 0);
+  const items = await q(`select ${TX_COLS} from transactions where ${w} order by date desc,id desc limit ${limit} offset ${offset}`, p);
+  const [{ count }] = await q(`select count(*)::int count from transactions where ${w}`, p);
+  res.json({ items, total: count });
+}));
+
+app.post('/api/transactions', auth, ah(async (req, res) => {
+  const { v, error } = parseTx(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`insert into transactions(user_id,type,amount,category,note,date) values($1,$2,$3,$4,$5,$6) returning ${TX_COLS}`, [req.uid, ...v]);
+  res.status(201).json(row);
+}));
+
+app.put('/api/transactions/:id', auth, ah(async (req, res) => {
+  const { v, error } = parseTx(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`update transactions set type=$3,amount=$4,category=$5,note=$6,date=$7 where id=$1 and user_id=$2 returning ${TX_COLS}`, [+req.params.id, req.uid, ...v]);
+  row ? res.json(row) : res.status(404).json({ error: 'Transaksi tidak ditemukan' });
+}));
+
+app.delete('/api/transactions/:id', auth, ah(async (req, res) => {
+  await q('delete from transactions where id=$1 and user_id=$2', [+req.params.id, req.uid]);
+  res.json({ ok: true });
+}));
+
+/* ---------- Target tabungan ---------- */
+function parseTarget(b = {}) {
+  const name = String(b.name || '').trim().slice(0, 60);
+  const target = Math.round(Number(b.target_amount));
+  const saved = Math.round(Number(b.saved_amount || 0));
+  const deadline = b.deadline ? String(b.deadline) : null;
+  if (!name) return { error: 'Nama target wajib diisi' };
+  if (!Number.isFinite(target) || target <= 0 || target > 1e13) return { error: 'Nominal target harus lebih dari 0' };
+  if (!Number.isFinite(saved) || saved < 0) return { error: 'Dana terkumpul tidak valid' };
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return { error: 'Tenggat tidak valid' };
+  return { v: [name, target, saved, deadline] };
+}
+const TG_COLS = `id,name,target_amount::float8 target_amount,saved_amount::float8 saved_amount,to_char(deadline,'YYYY-MM-DD') deadline`;
+
+app.get('/api/targets', auth, ah(async (req, res) => {
+  const limit = Math.min(Math.max(+req.query.limit || 100, 1), 100);
+  res.json(await q(`select ${TG_COLS} from targets where user_id=$1 order by created_at desc limit ${limit}`, [req.uid]));
+}));
+
+app.post('/api/targets', auth, ah(async (req, res) => {
+  const { v, error } = parseTarget(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`insert into targets(user_id,name,target_amount,saved_amount,deadline) values($1,$2,$3,$4,$5) returning ${TG_COLS}`, [req.uid, ...v]);
+  res.status(201).json(row);
+}));
+
+app.put('/api/targets/:id', auth, ah(async (req, res) => {
+  const { v, error } = parseTarget(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`update targets set name=$3,target_amount=$4,saved_amount=$5,deadline=$6 where id=$1 and user_id=$2 returning ${TG_COLS}`, [+req.params.id, req.uid, ...v]);
+  row ? res.json(row) : res.status(404).json({ error: 'Target tidak ditemukan' });
+}));
+
+app.post('/api/targets/:id/deposit', auth, ah(async (req, res) => {
+  const amount = Math.round(Number(req.body?.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e13) return bad(res, 'Nominal harus lebih dari 0');
+  const [row] = await q(`update targets set saved_amount=saved_amount+$3 where id=$1 and user_id=$2 returning ${TG_COLS}`, [+req.params.id, req.uid, amount]);
+  row ? res.json(row) : res.status(404).json({ error: 'Target tidak ditemukan' });
+}));
+
+app.delete('/api/targets/:id', auth, ah(async (req, res) => {
+  await q('delete from targets where id=$1 and user_id=$2', [+req.params.id, req.uid]);
+  res.json({ ok: true });
+}));
+
+/* ---------- Ringkasan & grafik ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+const todayWIB = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+const addDays = (s, d) => { const t = new Date(s + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+const addMonths = (ym, d) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7); };
+const pct = (a, b) => (b ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : null);
+const DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+app.get('/api/summary', auth, ah(async (req, res) => {
+  const period = ['harian', 'bulanan', 'tahunan'].includes(req.query.period) ? req.query.period : 'bulanan';
+  const today = todayWIB();
+  const Y = +today.slice(0, 4);
+  const cm = today.slice(0, 7), pm = addMonths(cm, -1), nm = addMonths(cm, 1);
+
+  // KPI bulan ini vs bulan lalu
+  const rows = await q(`select to_char(date,'YYYY-MM') k,type,sum(amount)::float8 s from transactions where user_id=$1 and date>=$2 and date<$3 group by 1,2`, [req.uid, pm + '-01', nm + '-01']);
+  const g = (k, t) => rows.find((r) => r.k === k && r.type === t)?.s || 0;
+  const cur = { income: g(cm, 'income'), expense: g(cm, 'expense') };
+  const prev = { income: g(pm, 'income'), expense: g(pm, 'expense') };
+  const [bal] = await q(`select coalesce(sum(case when type='income' then amount else -amount end),0)::float8 total,
+    coalesce(sum(case when type='income' then amount else -amount end) filter (where date<$2),0)::float8 prev
+    from transactions where user_id=$1`, [req.uid, cm + '-01']);
+  const ratio = (i, e) => (i > 0 ? Math.round(((i - e) / i) * 1000) / 10 : 0);
+  const kpi = {
+    balance: bal.total, balanceChange: pct(bal.total, bal.prev),
+    income: cur.income, incomeChange: pct(cur.income, prev.income),
+    expense: cur.expense, expenseChange: pct(cur.expense, prev.expense),
+    savingsRatio: ratio(cur.income, cur.expense),
+    savingsRatioChange: +(ratio(cur.income, cur.expense) - ratio(prev.income, prev.expense)).toFixed(1),
+  };
+
+  // Grafik cash flow
+  let keys, fmt, from, to, barKeys, curKeys, prevKeys, title, label, activeKey;
+  if (period === 'harian') {
+    keys = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+    fmt = 'YYYY-MM-DD'; from = keys[0]; to = addDays(today, 1);
+    barKeys = keys.slice(7); curKeys = barKeys; prevKeys = keys.slice(0, 7);
+    title = '7 Hari Terakhir'; label = (k) => DAYS[new Date(k + 'T00:00:00Z').getUTCDay()];
+    activeKey = today;
+  } else if (period === 'bulanan') {
+    keys = [`${Y - 1}-12`, ...Array.from({ length: 12 }, (_, i) => `${Y}-${pad(i + 1)}`)];
+    fmt = 'YYYY-MM'; from = `${Y - 1}-12-01`; to = `${Y + 1}-01-01`;
+    barKeys = keys.slice(1); curKeys = [cm]; prevKeys = [pm];
+    title = `${MONTHS[+cm.slice(5) - 1]} ${Y}`; label = (k) => MON[+k.slice(5) - 1];
+    activeKey = cm;
+  } else {
+    keys = Array.from({ length: 7 }, (_, i) => String(Y - 6 + i));
+    fmt = 'YYYY'; from = `${Y - 6}-01-01`; to = `${Y + 1}-01-01`;
+    barKeys = keys.slice(1); curKeys = [String(Y)]; prevKeys = [String(Y - 1)];
+    title = `Tahun ${Y}`; label = (k) => k;
+    activeKey = String(Y);
+  }
+  const data = await q(`select to_char(date,'${fmt}') k,type,sum(amount)::float8 s from transactions where user_id=$1 and date>=$2 and date<$3 group by 1,2`, [req.uid, from, to]);
+  const val = (k, t) => data.find((r) => r.k === k && r.type === t)?.s || 0;
+  const tot = (ks) => {
+    const income = ks.reduce((a, k) => a + val(k, 'income'), 0);
+    const expense = ks.reduce((a, k) => a + val(k, 'expense'), 0);
+    return { income, expense, net: income - expense };
+  };
+  const current = tot(curKeys), previous = tot(prevKeys);
+  res.json({
+    kpi,
+    chart: {
+      period, title, current, previous, change: pct(current.income, previous.income),
+      bars: barKeys.map((k) => ({ label: label(k), income: val(k, 'income'), expense: val(k, 'expense'), active: k === activeKey })),
+    },
+  });
+}));
+
+/* ---------- Export CSV ---------- */
+app.get('/api/export.csv', auth, ah(async (req, res) => {
+  const rows = await q(`select ${TX_COLS} from transactions where user_id=$1 order by date desc,id desc`, [req.uid]);
+  const cell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const csv = ['Tanggal,Jenis,Kategori,Catatan,Nominal',
+    ...rows.map((r) => [r.date, r.type === 'income' ? 'Pemasukan' : 'Pengeluaran', cell(r.category), cell(r.note), r.amount].join(','))].join('\n');
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="laporan-sakuku.csv"' });
+  res.send('\ufeff' + csv);
+}));
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  console.error(err);
+  res.status(500).json({ error: 'Terjadi kesalahan pada server' });
+});
+
+module.exports = app;
