@@ -143,10 +143,10 @@ function txItem(t, actions) {
 
 const tgStatus = (p) => (p >= 100 ? ['Tercapai', 'bg-success-container text-on-success-container'] : p >= 50 ? ['Berjalan', 'bg-warning-container text-on-warning-container'] : ['Aktif', 'bg-light-secondary-container text-light-on-secondary-container']);
 
-function targetItem(t, actions) {
+function targetItem(t, actions, slide) {
   const p = Math.min(100, Math.round((t.saved_amount / t.target_amount) * 100));
   const [label, cls] = tgStatus(p);
-  return `<div class="target-item bg-light-surface-container-low/60 border border-light-outline-variant rounded-md p-3 flex items-center gap-gutter-md">
+  return `<div class="target-item ${slide ? 'snap-start shrink-0 w-[88%]' : ''} bg-light-surface-container-low/60 border border-light-outline-variant rounded-md p-3 flex items-center gap-gutter-md">
     <div class="w-16 h-16 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 28, 1)}</div>
     <div class="flex-1 min-w-0 flex flex-col gap-1.5">
       <div class="flex items-center justify-between gap-gutter-sm"><h3 class="font-title text-title-sm truncate">${esc(t.name)}</h3><span role="status" class="font-label text-label-sm px-2 py-0.5 rounded-sm shrink-0 tabular-nums ${cls}">${p}% ${label === 'Aktif' ? '' : label}</span></div>
@@ -226,7 +226,7 @@ function sumHtml(c) {
 
 async function viewDashboard() {
   shell('dashboard');
-  const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=3')]);
+  const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=6')]);
   const k = s.kpi;
   const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
@@ -261,9 +261,9 @@ async function viewDashboard() {
       <ul id="tx-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${tx.items.length ? tx.items.map((t) => txItem(t)).join('') : empty('Belum ada transaksi. Klik “Catat Transaksi” untuk memulai.')}</ul>
     </article>
     <article class="lg:col-span-6 h-full min-h-0 ${CARD} flex flex-col gap-gutter-md">
-      <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Your Recent Target</h2><a href="#target" class="text-light-primary hover:underline font-label text-label-md">Kelola Target</a></header>
+      <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Your Recent Target</h2><div class="flex items-center gap-1">${tg.length > 1 ? `<button type="button" id="tg-prev" aria-label="Target sebelumnya" class="${ICON_BTN}">${ico('chevron_left', 22)}</button><button type="button" id="tg-next" aria-label="Target berikutnya" class="${ICON_BTN}">${ico('chevron_right', 22)}</button>` : ''}<a href="#target" class="ml-1 text-light-primary hover:underline font-label text-label-md">Kelola Target</a></div></header>
       <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="target-search" type="search" placeholder="Cari target tabungan..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
-      <div id="target-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${tg.length ? tg.map((t) => targetItem(t)).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Buat target tabungan pertamamu.</p>'}</div>
+      <div id="target-list" class="flex flex-row items-center gap-gutter-sm overflow-x-auto snap-x snap-mandatory scroll-smooth lg:flex-1 lg:min-h-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${tg.length ? tg.map((t) => targetItem(t, false, true)).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Buat target tabungan pertamamu.</p>'}</div>
     </article>
   </section>`;
 
@@ -277,6 +277,9 @@ async function viewDashboard() {
     const r = await api('/transactions?limit=5&q=' + encodeURIComponent(e.target.value));
     $('#tx-list').innerHTML = r.items.length ? r.items.map((t) => txItem(t)).join('') : empty('Tidak ada transaksi yang cocok.');
   }));
+  const tl = $('#target-list');
+  const slideBy = (d) => tl.scrollBy({ left: d * tl.clientWidth * 0.9, behavior: 'smooth' });
+  if ($('#tg-prev')) { $('#tg-prev').onclick = () => slideBy(-1); $('#tg-next').onclick = () => slideBy(1); }
   $('#target-search').addEventListener('input', (e) => {
     const t = e.target.value.toLowerCase();
     document.querySelectorAll('.target-item').forEach((el) => { el.style.display = el.textContent.toLowerCase().includes(t) ? '' : 'none'; });
