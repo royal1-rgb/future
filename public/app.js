@@ -162,9 +162,9 @@ const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transact
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
 function shell(active) {
-  $('#app').innerHTML = `<div class="mx-auto w-full max-w-[1280px] min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
+  $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
     <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<button type="button" id="menu-btn" aria-label="Buka menu navigasi" class="inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant">${ico('menu')}</button></header>
-    <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 lg:sticky lg:top-0 lg:h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
+    <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
         <div class="hidden lg:block">${brand()}</div>
         <nav aria-label="Navigasi utama" class="flex flex-col gap-gutter-lg">
@@ -179,7 +179,7 @@ function shell(active) {
       </div>
     </aside>
     <main class="flex-1 min-w-0 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-[150px] lg:aspect-[9/2] lg:max-h-[26vh] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-[150px] lg:aspect-[9/2] lg:max-h-[240px] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 55%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-gutter-md">
@@ -228,13 +228,13 @@ async function viewDashboard() {
   shell('dashboard');
   const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=3')]);
   const k = s.kpi;
-  const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg lg:text-[22px] xl:text-[24px] tabular-nums truncate">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
+  const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
   $('#view').innerHTML = `
-  <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+  <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
     <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
-      <p class="font-headline text-headline-lg lg:text-[22px] xl:text-[24px] tabular-nums truncate">${k.balance < 0 ? '-' : ''}${rp(k.balance)}</p>
+      <p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate">${k.balance < 0 ? '-' : ''}${rp(k.balance)}</p>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
     </article>
     ${kpi('Pemasukan', 'trending_up', 'text-success', rp(k.income), foot(chip(k.incomeChange), 'Bulan ini'))}
@@ -242,7 +242,7 @@ async function viewDashboard() {
     ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'))}
   </section>
 
-  <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[240px] lg:grid-rows-[minmax(0,1fr)]">
+  <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
     <article class="lg:col-span-8 h-full min-h-0 ${CARD} flex flex-col justify-between gap-gutter-md">
       <header class="flex flex-wrap items-center justify-between gap-gutter-md">
         <div class="flex flex-wrap items-center gap-gutter-lg"><h2 class="font-headline text-headline-sm">Cash Flow</h2>
@@ -254,7 +254,7 @@ async function viewDashboard() {
     <article id="cf-sum" class="lg:col-span-4 h-full min-h-0 ${CARD} flex flex-col justify-between gap-gutter-md">${sumHtml(s.chart)}</article>
   </section>
 
-  <section aria-label="Transaksi terakhir dan target keuangan" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[240px] lg:grid-rows-[minmax(0,1fr)]">
+  <section aria-label="Transaksi terakhir dan target keuangan" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
     <article class="lg:col-span-6 h-full min-h-0 ${CARD} flex flex-col gap-gutter-md">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Transaksi Terakhir</h2><a href="#transactions" class="text-light-primary hover:underline font-label text-label-md">Lihat Semua</a></header>
       <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="tx-search" type="search" placeholder="Cari catatan transaksi..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
@@ -394,9 +394,9 @@ async function viewTarget(p) {
     const t = list.reduce((a, i) => { const c = calc(i); if (c.left > 0) { a.m = r2(a.m + c.monthly); a.n++; } a.r = r2(a.r + c.remaining); return a; }, { m: 0, r: 0, n: 0 });
     const box = (l, v) => `<div class="rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-3"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-headline text-headline-sm tabular-nums truncate">${v}</p></div>`;
     body = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm shrink-0">${box('Total cicilan per bulan', rp2(t.m))}${box('Total sisa tagihan', rp2(t.r))}${box('Cicilan berjalan', t.n)}</div>
-      <div id="ci" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map(instItem).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada cicilan. Klik “Tambah Cicilan” untuk mencatat KPR, kartu kredit, dan lainnya.</p>'}</div>`;
+      <div id="ci" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map(instItem).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada cicilan. Klik “Tambah Cicilan” untuk mencatat KPR, kartu kredit, dan lainnya.</p>'}</div>`;
   } else {
-    body = `<div id="tg" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div>`;
+    body = `<div id="tg" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div>`;
   }
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
     <header class="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Target</h1>
@@ -481,6 +481,14 @@ async function route() {
   try { await VIEWS[key](new URLSearchParams(qs || '')); }
   catch (e) { const v = $('#view'); if (v) v.innerHTML = `<p class="text-center text-light-error py-gutter-xl">${esc(e.message)}</p>`; }
 }
+
+// Skala otomatis: desain dasar 1280 x 960 px, dikecilkan/dibesarkan mengikuti jendela (hanya desktop).
+function fit() {
+  const w = innerWidth, h = innerHeight;
+  const z = w >= 1024 ? Math.max(0.5, Math.min(h / 960, w / 1280, 1.3)) : 1;
+  document.documentElement.style.setProperty('--z', z.toFixed(3));
+}
+fit(); window.addEventListener('resize', fit);
 
 window.addEventListener('hashchange', route);
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { const s = $('#global-search'); if (s) { e.preventDefault(); s.focus(); } } });
