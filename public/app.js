@@ -177,9 +177,9 @@ function shell(active) {
       </div>
     </aside>
     <main class="flex-1 min-w-0 p-gutter-md lg:p-gutter-xl flex flex-col gap-gutter-lg">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[132px] lg:min-h-[168px] flex flex-col justify-end p-gutter-md bg-gradient-to-br from-light-secondary-container via-light-surface-container to-light-surface-container-low">
-        <div class="absolute -right-10 -top-16 w-64 h-64 rounded-full bg-light-primary-container/20" aria-hidden="true"></div>
-        <div class="absolute right-24 -bottom-20 w-48 h-48 rounded-full bg-light-primary/10" aria-hidden="true"></div>
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[220px] lg:min-h-[280px] flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
+        <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 65%">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-gutter-md">
           <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant focus-within:border-light-primary w-full sm:w-80">
             ${ico('search', 18)}<input id="global-search" type="search" placeholder="Cari transaksi atau target..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0">
