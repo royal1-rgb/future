@@ -167,10 +167,11 @@ function targetItem(t, actions, slide) {
 const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes']];
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
-const bottomNav = (active) => `<nav aria-label="Navigasi bawah" class="lg:hidden fixed bottom-0 left-0 right-0 z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-4 gap-1">${[...NAV, ['pengaturan', 'Akun', 'person']].map(([k, l, i]) => { const on = k === active; return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
+const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'shrink-0'} z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-4 gap-1">${[...NAV, ['pengaturan', 'Akun', 'person']].map(([k, l, i]) => { const on = k === active; return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
 
 function shell(active) {
-  $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
+  const fit = active === 'dashboard'; // mobile: dashboard dibuat muat satu layar tanpa scroll
+  $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] ${fit ? 'max-lg:min-h-0 max-lg:h-[100dvh] max-lg:overflow-hidden' : ''} min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
     <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<a href="#pengaturan" aria-label="Akun saya" ${active === 'pengaturan' ? 'aria-current="page"' : ''} class="inline-flex items-center justify-center w-9 h-9 rounded-full border ${active === 'pengaturan' ? 'bg-light-secondary-container text-light-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'}">${ico('person', 20, active === 'pengaturan')}</a></header>
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
@@ -186,8 +187,8 @@ function shell(active) {
         <a href="#target?new=1" class="w-full inline-flex items-center justify-center px-3 py-2 rounded bg-hero-start text-light-on-primary hover:bg-hero-end transition-colors duration-state-change font-label text-label-md">Atur Target Baru</a>
       </div>
     </aside>
-    <main class="flex-1 min-w-0 p-gutter-md pb-24 lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[132px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] lg:shrink-0 flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
+    <main class="flex-1 min-w-0 ${fit ? 'mfit min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-gutter-md">
@@ -201,8 +202,8 @@ function shell(active) {
           </div>
         </div>
       </section>
-      <div id="view" class="flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0"></div>
-    </main>${bottomNav(active)}</div>`;
+      <div id="view" class="flex flex-col ${fit ? 'flex-1 min-h-0 gap-2' : 'gap-gutter-md'} lg:gap-gutter-md lg:flex-1 lg:min-h-0"></div>
+    </main>${bottomNav(active, !fit)}</div>`;
   $('#add-tx').onclick = () => txModal();
   $('#global-search').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#transactions?q=' + encodeURIComponent(e.target.value.trim()); });
   $('#view').innerHTML = `<p class="text-body-md text-light-on-surface-variant py-gutter-xl text-center">Memuat…</p>`;
@@ -214,7 +215,7 @@ const legend = (cls) => `<div class="${cls} items-center gap-gutter-md"><span cl
 const barsGrid = (bars) => {
   const max = Math.max(1, ...bars.flatMap((b) => [b.income, b.expense]));
   const h = (v) => (v ? Math.max(4, Math.round((v / max) * 100)) : 0);
-  return `<div class="grid gap-gutter-sm h-full min-h-[120px]" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">` + bars.map((b) => `
+  return `<div class="grid gap-gutter-sm h-full min-h-[72px] lg:min-h-[120px]" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">` + bars.map((b) => `
     <div class="flex flex-col items-center gap-2 h-full min-h-0" title="${esc(b.label)} — masuk ${rp(b.income)}, keluar ${rp(b.expense)}">
       <div class="relative w-full max-w-[44px] flex-1 min-h-0"><div class="absolute inset-0 flex items-end justify-center gap-1">
         <div class="flex-1 rounded-t-md transition-colors duration-state-change ${b.active ? 'bg-gradient-to-t from-light-primary-container via-light-primary to-light-primary-container' : 'bg-light-primary-container/40 hover:bg-light-primary-container/70'}" style="height:${h(b.income)}%"></div>
@@ -252,8 +253,8 @@ async function viewDashboard() {
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
   const rasioStrip = `<article class="col-span-2 lg:hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-3 flex items-center justify-between gap-gutter-sm"><div class="flex items-center gap-gutter-sm min-w-0"><div class="w-9 h-9 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 18)}</div><div class="min-w-0"><h2 class="font-title text-title-sm">Rasio Tabungan</h2><p class="font-body text-body-sm text-light-on-surface-variant">Dari total pemasukan</p></div></div><div class="flex items-center gap-gutter-sm shrink-0"><span class="font-headline text-headline-sm tabular-nums">${Math.max(0, k.savingsRatio).toString().replace('.', ',')}%</span><span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span></div></article>`;
   $('#view').innerHTML = `
-  <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
-    <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-md lg:p-gutter-lg col-span-2 lg:col-span-1 flex flex-col justify-between gap-gutter-sm">
+  <section aria-label="Ringkasan saldo dan arus kas" class="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
+    <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-3 lg:p-gutter-lg col-span-2 lg:col-span-1 flex flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
       <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
@@ -264,20 +265,20 @@ async function viewDashboard() {
     ${rasioStrip}
   </section>
 
-  <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
-    <article class="lg:col-span-8 h-full min-h-0 ${CARD} flex flex-col justify-between gap-gutter-md">
+  <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 grid-rows-[minmax(0,1fr)] gap-gutter-md items-stretch flex-1 min-h-0 lg:min-h-[220px]">
+    <article class="lg:col-span-8 h-full min-h-0 ${CARD} max-lg:!p-3 flex flex-col justify-between gap-2 lg:gap-gutter-md">
       <header class="flex items-center justify-between gap-gutter-sm lg:flex-wrap lg:gap-gutter-md">
         <div class="flex items-center gap-gutter-lg"><h2 class="font-headline text-headline-sm">Cash Flow</h2>${legend('hidden lg:flex')}</div>
         <div id="tabs" role="tablist" aria-label="Rentang waktu grafik cash flow" class="inline-flex items-center p-0.5 lg:p-1 rounded bg-light-surface-container-low border border-light-outline-variant gap-0.5 lg:gap-1">${tabsHtml()}</div>
       </header>
       ${legend('flex lg:hidden')}
-      <div id="cf-bars" class="h-[160px] lg:h-auto lg:flex-1 lg:min-h-0" aria-live="polite">${barsHtml(s.chart.bars)}</div>
-      <div id="cf-sum-m" class="lg:hidden pt-3 border-t border-light-outline-variant flex flex-col gap-2.5">${sumMobile(s.chart)}</div>
+      <div id="cf-bars" class="flex-1 min-h-[72px] lg:min-h-0" aria-live="polite">${barsHtml(s.chart.bars)}</div>
+      <div id="cf-sum-m" class="lg:hidden pt-2 border-t border-light-outline-variant flex flex-col gap-2">${sumMobile(s.chart)}</div>
     </article>
     <article id="cf-sum" class="hidden lg:col-span-4 h-full min-h-0 ${CARD} lg:flex flex-col justify-between gap-gutter-md">${sumHtml(s.chart)}</article>
   </section>
 
-  <section aria-label="Transaksi terakhir dan target keuangan" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
+  <section aria-label="Transaksi terakhir dan target keuangan" class="hidden lg:grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
     <article class="lg:col-span-6 h-full min-h-0 ${CARD} flex flex-col gap-gutter-md">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Transaksi Terakhir</h2><a href="#transactions" class="text-light-primary hover:underline font-label text-label-md">Lihat Semua</a></header>
       <label class="hidden lg:flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="tx-search" type="search" placeholder="Cari catatan transaksi..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
@@ -513,6 +514,9 @@ function fit() {
   const w = innerWidth, h = innerHeight;
   const z = w >= 1024 ? Math.max(0.5, Math.min(h / 960, w / 1280, 1.3)) : 1;
   document.documentElement.style.setProperty('--z', z.toFixed(3));
+  // Mobile: konten dashboard (di antara header & navigasi bawah, ±122px) diskalakan bila layar pendek.
+  const zm = w < 1024 ? Math.max(0.7, Math.min(1, (h - 122) / 680)) : 1;
+  document.documentElement.style.setProperty('--zm', zm.toFixed(3));
 }
 fit(); window.addEventListener('resize', fit);
 
