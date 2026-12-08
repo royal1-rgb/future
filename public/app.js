@@ -136,9 +136,9 @@ function depositModal(t) {
 /* ---------- Item daftar ---------- */
 function txItem(t, actions) {
   const inc = t.type === 'income';
-  return `<li class="flex items-center justify-between gap-gutter-md p-3 rounded-md bg-light-surface-container-low/60 border border-light-outline-variant">
+  return `<li class="flex items-center justify-between gap-gutter-md p-2.5 lg:p-3 rounded-md bg-light-surface-container-low/60 border border-light-outline-variant">
     <div class="flex items-center gap-gutter-sm min-w-0">
-      <div class="w-10 h-10 rounded flex items-center justify-center shrink-0 ${inc ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${ico(CAT_ICON[t.category] || 'category')}</div>
+      <div class="w-9 h-9 lg:w-10 lg:h-10 rounded flex items-center justify-center shrink-0 ${inc ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${ico(CAT_ICON[t.category] || 'category')}</div>
       <div class="min-w-0"><p class="font-title text-title-sm truncate">${esc(t.note || t.category)}</p><p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">${fdate(t.date)} • ${esc(t.category)}</p></div>
     </div>
     <div class="flex items-center gap-1 shrink-0">
@@ -153,7 +153,7 @@ function targetItem(t, actions, slide) {
   const p = Math.min(100, Math.round((t.saved_amount / t.target_amount) * 100));
   const [label, cls] = tgStatus(p);
   return `<div class="target-item ${slide ? 'snap-start shrink-0 w-[88%]' : ''} bg-light-surface-container-low/60 border border-light-outline-variant rounded-md p-3 flex items-center gap-gutter-md">
-    <div class="w-16 h-16 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 28, 1)}</div>
+    <div class="w-12 h-12 lg:w-16 lg:h-16 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 28, 1)}</div>
     <div class="flex-1 min-w-0 flex flex-col gap-1.5">
       <div class="flex items-center justify-between gap-gutter-sm"><h3 class="font-title text-title-sm truncate">${esc(t.name)}</h3><span role="status" class="font-label text-label-sm px-2 py-0.5 rounded-sm shrink-0 tabular-nums ${cls}">${p}% ${label === 'Aktif' ? '' : label}</span></div>
       <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-light-primary-container" style="width:${p}%"></div></div>
@@ -167,9 +167,12 @@ function targetItem(t, actions, slide) {
 const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes']];
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
+const bottomNav = (active) => `<nav aria-label="Navigasi bawah" class="lg:hidden fixed bottom-0 left-0 right-0 z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-4 gap-1">${[...NAV, ['pengaturan', 'Pengaturan', 'settings']].map(([k, l, i]) => { const on = k === active; return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
+
 function shell(active) {
   $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
-    <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<button type="button" id="menu-btn" aria-label="Buka menu navigasi" class="inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant">${ico('menu')}</button></header>
+    <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<button type="button" id="menu-btn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest">${ico('menu')}</button></header>
+    <nav id="mobile-drawer" aria-label="Menu navigasi mobile" class="hidden lg:!hidden flex-col gap-gutter-xs px-gutter-md py-gutter-md bg-light-surface-container-lowest border-b border-light-outline-variant">${[...NAV, ['pengaturan', 'Pengaturan', 'settings']].map(([k, l, i]) => navLink(k, l, i, k === active)).join('')}</nav>
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
         <div class="hidden lg:block">${brand()}</div>
@@ -184,31 +187,33 @@ function shell(active) {
         <a href="#target?new=1" class="w-full inline-flex items-center justify-center px-3 py-2 rounded bg-hero-start text-light-on-primary hover:bg-hero-end transition-colors duration-state-change font-label text-label-md">Atur Target Baru</a>
       </div>
     </aside>
-    <main class="flex-1 min-w-0 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[160px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] lg:shrink-0 flex flex-col justify-end p-gutter-md bg-light-surface-container-low">
+    <main class="flex-1 min-w-0 p-gutter-md pb-24 lg:p-gutter-lg flex flex-col gap-gutter-md lg:overflow-y-auto">
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[132px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] lg:shrink-0 flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
-        <div class="relative z-10 flex flex-wrap items-center justify-between gap-gutter-md">
-          <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant focus-within:border-light-primary w-full sm:w-80">
-            ${ico('search', 18)}<input id="global-search" type="search" placeholder="Cari transaksi atau target..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0">
-            <span class="hidden sm:inline font-mono text-mono-sm text-light-on-surface-variant shrink-0">⌘ K</span>
+        <div class="relative z-10 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-gutter-md">
+          <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant focus-within:border-light-primary w-full lg:w-80">
+            ${ico('search', 18)}<input id="global-search" type="search" placeholder="Cari transaksi atau target..." class="w-full border-0 bg-transparent p-0 text-body-sm lg:text-body-md placeholder:text-light-on-surface-variant focus:ring-0">
+            <span class="hidden lg:inline font-mono text-mono-sm text-light-on-surface-variant shrink-0">⌘ K</span>
           </label>
-          <div class="flex flex-wrap items-center gap-gutter-sm">
-            <a href="/api/export.csv" class="${BTN_S}">${ico('download', 18)}Export Laporan</a>
-            <button type="button" id="add-tx" class="${BTN_P}">${ico('add', 18)}Catat Transaksi</button>
+          <div class="flex items-center gap-gutter-sm lg:flex-wrap">
+            <a href="/api/export.csv" class="${BTN_S} flex-1 lg:flex-none !px-3 !py-2 lg:!px-4 lg:!py-2.5 !text-label-md lg:!text-label-lg">${ico('download', 18)}Export Laporan</a>
+            <button type="button" id="add-tx" class="${BTN_P} flex-1 lg:flex-none !px-3 !py-2 lg:!px-4 lg:!py-2.5 !text-label-md lg:!text-label-lg">${ico('add', 18)}Catat Transaksi</button>
           </div>
         </div>
       </section>
       <div id="view" class="flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0"></div>
-    </main></div>`;
-  $('#menu-btn').onclick = () => { const s = $('#sidebar'); s.classList.toggle('hidden'); s.classList.toggle('flex'); };
+    </main>${bottomNav(active)}</div>`;
+  $('#menu-btn').onclick = () => { const d = $('#mobile-drawer'), open = d.classList.contains('hidden'); d.classList.toggle('hidden', !open); d.classList.toggle('flex', open); $('#menu-btn').setAttribute('aria-expanded', String(open)); };
   $('#add-tx').onclick = () => txModal();
   $('#global-search').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#transactions?q=' + encodeURIComponent(e.target.value.trim()); });
   $('#view').innerHTML = `<p class="text-body-md text-light-on-surface-variant py-gutter-xl text-center">Memuat…</p>`;
 }
 
 /* ---------- Dashboard ---------- */
-const barsHtml = (bars) => {
+const legend = (cls) => `<div class="${cls} items-center gap-gutter-md"><span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-light-primary-container"></span><span class="font-body text-body-sm text-light-on-surface-variant">Pemasukan</span></span><span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-light-secondary-container"></span><span class="font-body text-body-sm text-light-on-surface-variant">Pengeluaran</span></span></div>`;
+
+const barsGrid = (bars) => {
   const max = Math.max(1, ...bars.flatMap((b) => [b.income, b.expense]));
   const h = (v) => (v ? Math.max(4, Math.round((v / max) * 100)) : 0);
   return `<div class="grid gap-gutter-sm h-full min-h-[120px]" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">` + bars.map((b) => `
@@ -221,7 +226,14 @@ const barsHtml = (bars) => {
     </div>`).join('') + '</div>';
 };
 
-const tabsHtml = () => ['harian', 'bulanan', 'tahunan'].map((p) => `<button type="button" role="tab" data-period="${p}" aria-selected="${p === state.period}" class="px-3 py-1 rounded-sm font-label text-label-md transition-colors duration-state-change ${p === state.period ? 'bg-light-surface-container-lowest text-light-primary shadow-sm' : 'text-light-on-surface-variant hover:text-light-on-surface'}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('');
+// Mobile: grafik bulanan menampilkan 6 bulan terakhir (sampai bulan berjalan); desktop menampilkan semua.
+const barsHtml = (bars) => {
+  let win = bars;
+  if (bars.length > 7) { const i = Math.max(0, bars.findIndex((b) => b.active)); const end = Math.max(i + 1, 6); win = bars.slice(end - 6, end); }
+  return `<div class="h-full lg:hidden">${barsGrid(win)}</div><div class="h-full hidden lg:block">${barsGrid(bars)}</div>`;
+};
+
+const tabsHtml = () => ['harian', 'bulanan', 'tahunan'].map((p) => `<button type="button" role="tab" data-period="${p}" aria-selected="${p === state.period}" class="px-2.5 lg:px-3 py-1 rounded-sm font-label text-label-sm lg:text-label-md transition-colors duration-state-change ${p === state.period ? 'bg-light-surface-container-lowest text-light-primary shadow-sm' : 'text-light-on-surface-variant hover:text-light-on-surface'}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('');
 
 function sumHtml(c) {
   const m = Math.max(1, c.current.income, c.current.expense);
@@ -230,45 +242,52 @@ function sumHtml(c) {
     <div class="flex flex-col gap-gutter-md">${row('Pemasukan', c.current.income, 'bg-light-primary-container', false, true)}${row('Pengeluaran', c.current.expense, 'bg-light-secondary-container')}${row('Selisih Bersih', c.current.net, 'bg-light-primary', c.current.net < 0, true)}</div>`;
 }
 
+function sumMobile(c) {
+  return `<div class="flex items-center justify-between gap-gutter-sm"><span class="font-title text-title-sm">${esc(c.title)}</span>${c.change == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${c.change >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(c.change)} vs lalu</span>`}</div><div class="flex items-center justify-between gap-gutter-sm"><span class="font-body text-body-sm text-light-on-surface-variant">Selisih Bersih</span><span class="font-title text-title-sm text-light-primary tabular-nums">${sec((c.current.net < 0 ? '-' : '') + rp(c.current.net))}</span></div>`;
+}
+
 async function viewDashboard() {
   shell('dashboard');
   const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=6')]);
   const k = s.kpi;
-  const kpi = (title, icon, iconCls, value, foot, eye) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${value}</p>${eye ? eyeBtn() : ''}</div><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
+  const kpi = (title, icon, iconCls, value, foot, eye, cls = '') => `<article class="h-full ${CARD} max-lg:!p-3 flex flex-col justify-between gap-2 lg:gap-gutter-sm ${cls}"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-label text-label-md lg:font-title lg:text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-title text-title-md lg:font-headline lg:text-[24px] lg:leading-8 lg:font-bold tabular-nums truncate min-w-0">${value}</p>${eye ? eyeBtn() : ''}</div><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
+  const rasioStrip = `<article class="col-span-2 lg:hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-3 flex items-center justify-between gap-gutter-sm"><div class="flex items-center gap-gutter-sm min-w-0"><div class="w-9 h-9 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 18)}</div><div class="min-w-0"><h2 class="font-title text-title-sm">Rasio Tabungan</h2><p class="font-body text-body-sm text-light-on-surface-variant">Dari total pemasukan</p></div></div><div class="flex items-center gap-gutter-sm shrink-0"><span class="font-headline text-headline-sm tabular-nums">${Math.max(0, k.savingsRatio).toString().replace('.', ',')}%</span><span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span></div></article>`;
   $('#view').innerHTML = `
-  <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
-    <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+  <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
+    <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-md lg:p-gutter-lg col-span-2 lg:col-span-1 flex flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
       <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
     </article>
     ${kpi('Pemasukan', 'trending_up', 'text-success', sec(rp(k.income)), foot(chip(k.incomeChange), 'Bulan ini'), true)}
     ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'))}
-    ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'))}
+    ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'), false, 'hidden lg:flex')}
+    ${rasioStrip}
   </section>
 
   <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
     <article class="lg:col-span-8 h-full min-h-0 ${CARD} flex flex-col justify-between gap-gutter-md">
-      <header class="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div class="flex flex-wrap items-center gap-gutter-lg"><h2 class="font-headline text-headline-sm">Cash Flow</h2>
-          <div class="flex items-center gap-gutter-md"><span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-light-primary-container"></span><span class="font-body text-body-sm text-light-on-surface-variant">Pemasukan</span></span><span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-light-secondary-container"></span><span class="font-body text-body-sm text-light-on-surface-variant">Pengeluaran</span></span></div></div>
-        <div id="tabs" role="tablist" aria-label="Rentang waktu grafik cash flow" class="inline-flex items-center p-1 rounded bg-light-surface-container-low border border-light-outline-variant gap-1">${tabsHtml()}</div>
+      <header class="flex items-center justify-between gap-gutter-sm lg:flex-wrap lg:gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg"><h2 class="font-headline text-headline-sm">Cash Flow</h2>${legend('hidden lg:flex')}</div>
+        <div id="tabs" role="tablist" aria-label="Rentang waktu grafik cash flow" class="inline-flex items-center p-0.5 lg:p-1 rounded bg-light-surface-container-low border border-light-outline-variant gap-0.5 lg:gap-1">${tabsHtml()}</div>
       </header>
-      <div id="cf-bars" class="h-[200px] lg:h-auto lg:flex-1 lg:min-h-0" aria-live="polite">${barsHtml(s.chart.bars)}</div>
+      ${legend('flex lg:hidden')}
+      <div id="cf-bars" class="h-[160px] lg:h-auto lg:flex-1 lg:min-h-0" aria-live="polite">${barsHtml(s.chart.bars)}</div>
+      <div id="cf-sum-m" class="lg:hidden pt-3 border-t border-light-outline-variant flex flex-col gap-2.5">${sumMobile(s.chart)}</div>
     </article>
-    <article id="cf-sum" class="lg:col-span-4 h-full min-h-0 ${CARD} flex flex-col justify-between gap-gutter-md">${sumHtml(s.chart)}</article>
+    <article id="cf-sum" class="hidden lg:col-span-4 h-full min-h-0 ${CARD} lg:flex flex-col justify-between gap-gutter-md">${sumHtml(s.chart)}</article>
   </section>
 
   <section aria-label="Transaksi terakhir dan target keuangan" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch lg:flex-1 lg:min-h-[220px] lg:grid-rows-[minmax(0,1fr)]">
     <article class="lg:col-span-6 h-full min-h-0 ${CARD} flex flex-col gap-gutter-md">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Transaksi Terakhir</h2><a href="#transactions" class="text-light-primary hover:underline font-label text-label-md">Lihat Semua</a></header>
-      <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="tx-search" type="search" placeholder="Cari catatan transaksi..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
+      <label class="hidden lg:flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="tx-search" type="search" placeholder="Cari catatan transaksi..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
       <ul id="tx-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${tx.items.length ? tx.items.map((t) => txItem(t)).join('') : empty('Belum ada transaksi. Klik “Catat Transaksi” untuk memulai.')}</ul>
     </article>
     <article class="lg:col-span-6 h-full min-h-0 ${CARD} flex flex-col gap-gutter-md">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">Your Recent Target</h2><div class="flex items-center gap-1">${tg.length > 1 ? `<button type="button" id="tg-prev" aria-label="Target sebelumnya" class="${ICON_BTN}">${ico('chevron_left', 22)}</button><button type="button" id="tg-next" aria-label="Target berikutnya" class="${ICON_BTN}">${ico('chevron_right', 22)}</button>` : ''}<a href="#target" class="ml-1 text-light-primary hover:underline font-label text-label-md">Kelola Target</a></div></header>
-      <label class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="target-search" type="search" placeholder="Cari target tabungan..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
+      <label class="hidden lg:flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="target-search" type="search" placeholder="Cari target tabungan..." class="w-full border-0 bg-transparent p-0 text-body-sm placeholder:text-light-on-surface-variant focus:ring-0"></label>
       <div id="target-list" class="flex flex-row items-center gap-gutter-sm overflow-x-auto snap-x snap-mandatory scroll-smooth lg:flex-1 lg:min-h-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${tg.length ? tg.map((t) => targetItem(t, false, true)).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Buat target tabungan pertamamu.</p>'}</div>
     </article>
   </section>`;
@@ -277,7 +296,7 @@ async function viewDashboard() {
     const b = e.target.closest('[data-period]'); if (!b) return;
     state.period = b.dataset.period; $('#tabs').innerHTML = tabsHtml();
     const r = await api('/summary?period=' + state.period);
-    $('#cf-bars').innerHTML = barsHtml(r.chart.bars); $('#cf-sum').innerHTML = sumHtml(r.chart);
+    $('#cf-bars').innerHTML = barsHtml(r.chart.bars); $('#cf-sum').innerHTML = sumHtml(r.chart); $('#cf-sum-m').innerHTML = sumMobile(r.chart);
   });
   $('#tx-search').addEventListener('input', debounce(async (e) => {
     const r = await api('/transactions?limit=5&q=' + encodeURIComponent(e.target.value));
