@@ -172,6 +172,52 @@ app.delete('/api/targets/:id', auth, ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* ---------- Cicilan ---------- */
+function parseInst(b = {}) {
+  const name = String(b.name || '').trim().slice(0, 60);
+  const type = String(b.type || 'Lainnya').trim().slice(0, 30) || 'Lainnya';
+  const price = Math.round(Number(b.price));
+  const rate = Number(b.interest_rate || 0);
+  const tenor = Math.round(Number(b.tenor_months));
+  const paid = Math.round(Number(b.paid_count || 0));
+  const method = b.method === 'flat' ? 'flat' : 'anuitas';
+  if (!name) return { error: 'Nama cicilan wajib diisi' };
+  if (!Number.isFinite(price) || price <= 0 || price > 1e13) return { error: 'Harga harus lebih dari 0' };
+  if (!Number.isFinite(rate) || rate < 0 || rate > 100) return { error: 'Bunga per tahun harus antara 0 dan 100' };
+  if (!Number.isFinite(tenor) || tenor < 1 || tenor > 600) return { error: 'Tenor harus 1–600 bulan' };
+  if (!Number.isFinite(paid) || paid < 0 || paid > tenor) return { error: 'Angsuran ke- tidak boleh melebihi tenor' };
+  return { v: [name, type, price, rate, tenor, paid, method] };
+}
+const IN_COLS = 'id,name,type,price::float8 price,interest_rate::float8 interest_rate,tenor_months,paid_count,method';
+
+app.get('/api/installments', auth, ah(async (req, res) => {
+  res.json(await q(`select ${IN_COLS} from installments where user_id=$1 order by created_at desc`, [req.uid]));
+}));
+
+app.post('/api/installments', auth, ah(async (req, res) => {
+  const { v, error } = parseInst(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`insert into installments(user_id,name,type,price,interest_rate,tenor_months,paid_count,method) values($1,$2,$3,$4,$5,$6,$7,$8) returning ${IN_COLS}`, [req.uid, ...v]);
+  res.status(201).json(row);
+}));
+
+app.put('/api/installments/:id', auth, ah(async (req, res) => {
+  const { v, error } = parseInst(req.body);
+  if (error) return bad(res, error);
+  const [row] = await q(`update installments set name=$3,type=$4,price=$5,interest_rate=$6,tenor_months=$7,paid_count=$8,method=$9 where id=$1 and user_id=$2 returning ${IN_COLS}`, [+req.params.id, req.uid, ...v]);
+  row ? res.json(row) : res.status(404).json({ error: 'Cicilan tidak ditemukan' });
+}));
+
+app.post('/api/installments/:id/pay', auth, ah(async (req, res) => {
+  const [row] = await q(`update installments set paid_count=least(paid_count+1,tenor_months) where id=$1 and user_id=$2 returning ${IN_COLS}`, [+req.params.id, req.uid]);
+  row ? res.json(row) : res.status(404).json({ error: 'Cicilan tidak ditemukan' });
+}));
+
+app.delete('/api/installments/:id', auth, ah(async (req, res) => {
+  await q('delete from installments where id=$1 and user_id=$2', [+req.params.id, req.uid]);
+  res.json({ ok: true });
+}));
+
 /* ---------- Ringkasan & grafik ---------- */
 const pad = (n) => String(n).padStart(2, '0');
 const todayWIB = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
