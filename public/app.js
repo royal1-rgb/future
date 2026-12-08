@@ -30,6 +30,12 @@ const ICON_BTN = 'inline-flex items-center justify-center w-8 h-8 rounded text-l
 
 const state = { user: null, period: 'bulanan' };
 
+// Privasi: saldo & pemasukan disamarkan secara default.
+const hidden = () => { try { return sessionStorage.getItem('sk_show') !== '1'; } catch { return true; } };
+const sec = (t) => `<span data-secret="${esc(t)}">${hidden() ? 'Rp ******' : esc(t)}</span>`;
+const eyeLabel = () => (hidden() ? 'Tampilkan saldo dan pemasukan' : 'Sembunyikan saldo dan pemasukan');
+const eyeBtn = (cls = ICON_BTN) => `<button type="button" data-eye aria-pressed="${!hidden()}" aria-label="${eyeLabel()}" title="${eyeLabel()}" class="${cls} shrink-0">${ico(hidden() ? 'visibility' : 'visibility_off', 20)}</button>`;
+
 async function api(path, opts = {}) {
   const r = await fetch('/api' + path, {
     credentials: 'same-origin', ...opts,
@@ -219,25 +225,25 @@ const tabsHtml = () => ['harian', 'bulanan', 'tahunan'].map((p) => `<button type
 
 function sumHtml(c) {
   const m = Math.max(1, c.current.income, c.current.expense);
-  const row = (l, v, cls, neg) => `<div class="flex flex-col gap-2"><div class="flex items-center justify-between gap-gutter-sm"><span class="font-body text-body-md text-light-on-surface-variant">${l}</span><span class="font-title text-title-sm tabular-nums">${neg ? '-' : ''}${rp(v)}</span></div><div class="w-full h-3 rounded-full bg-light-surface-container-low overflow-hidden"><div class="h-full rounded-full ${cls}" style="width:${Math.min(100, Math.round((Math.abs(v) / m) * 100))}%"></div></div></div>`;
+  const row = (l, v, cls, neg, secret) => `<div class="flex flex-col gap-2"><div class="flex items-center justify-between gap-gutter-sm"><span class="font-body text-body-md text-light-on-surface-variant">${l}</span><span class="font-title text-title-sm tabular-nums">${secret ? sec((neg ? '-' : '') + rp(v)) : (neg ? '-' : '') + rp(v)}</span></div><div class="w-full h-3 rounded-full bg-light-surface-container-low overflow-hidden"><div class="h-full rounded-full ${cls}" style="width:${Math.min(100, Math.round((Math.abs(v) / m) * 100))}%"></div></div></div>`;
   return `<header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-headline text-headline-sm">${esc(c.title)}</h2>${c.change == null ? '' : `<div class="flex items-center gap-1.5">${chip(c.change)}<span class="font-body text-body-sm text-light-on-surface-variant">vs lalu</span></div>`}</header>
-    <div class="flex flex-col gap-gutter-md">${row('Pemasukan', c.current.income, 'bg-light-primary-container')}${row('Pengeluaran', c.current.expense, 'bg-light-secondary-container')}${row('Selisih Bersih', c.current.net, 'bg-light-primary', c.current.net < 0)}</div>`;
+    <div class="flex flex-col gap-gutter-md">${row('Pemasukan', c.current.income, 'bg-light-primary-container', false, true)}${row('Pengeluaran', c.current.expense, 'bg-light-secondary-container')}${row('Selisih Bersih', c.current.net, 'bg-light-primary', c.current.net < 0, true)}</div>`;
 }
 
 async function viewDashboard() {
   shell('dashboard');
   const [s, tx, tg] = await Promise.all([api('/summary?period=' + state.period), api('/transactions?limit=5'), api('/targets?limit=6')]);
   const k = s.kpi;
-  const kpi = (title, icon, iconCls, value, foot) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate">${value}</p><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
+  const kpi = (title, icon, iconCls, value, foot, eye) => `<article class="h-full ${CARD} flex flex-col justify-between gap-gutter-sm"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${value}</p>${eye ? eyeBtn() : ''}</div><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
   $('#view').innerHTML = `
   <section aria-label="Ringkasan saldo dan arus kas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
     <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
-      <p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate">${k.balance < 0 ? '-' : ''}${rp(k.balance)}</p>
+      <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
     </article>
-    ${kpi('Pemasukan', 'trending_up', 'text-success', rp(k.income), foot(chip(k.incomeChange), 'Bulan ini'))}
+    ${kpi('Pemasukan', 'trending_up', 'text-success', sec(rp(k.income)), foot(chip(k.incomeChange), 'Bulan ini'), true)}
     ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'))}
     ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'))}
   </section>
@@ -492,6 +498,16 @@ function fit() {
   document.documentElement.style.setProperty('--z', z.toFixed(3));
 }
 fit(); window.addEventListener('resize', fit);
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-eye]')) return;
+  try { sessionStorage.setItem('sk_show', hidden() ? '1' : '0'); } catch { /* abaikan */ }
+  document.querySelectorAll('[data-secret]').forEach((el) => { el.textContent = hidden() ? 'Rp ******' : el.dataset.secret; });
+  document.querySelectorAll('[data-eye]').forEach((el) => {
+    el.setAttribute('aria-pressed', String(!hidden())); el.setAttribute('aria-label', eyeLabel()); el.title = eyeLabel();
+    el.innerHTML = ico(hidden() ? 'visibility' : 'visibility_off', 20);
+  });
+});
 
 window.addEventListener('hashchange', route);
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { const s = $('#global-search'); if (s) { e.preventDefault(); s.focus(); } } });
