@@ -56,7 +56,7 @@ const chip = (v, good = 'up') => {
 };
 const empty = (msg) => `<li class="list-none text-center text-body-md text-light-on-surface-variant py-gutter-xl">${msg}</li>`;
 const field = (label, name, attrs = '', val = '') => `<label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">${label}</span><input name="${name}" value="${esc(val)}" ${attrs} class="${INP}"></label>`;
-const brand = () => `<div class="flex items-center gap-gutter-sm"><div class="w-8 h-8 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', 18, 1)}</div><span class="font-headline text-headline-sm">Future Money Project</span></div>`;
+const brand = () => `<div class="flex items-center gap-gutter-sm"><div class="w-8 h-8 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', 18, 1)}</div><span class="font-headline text-headline-sm">SakuKu</span></div>`;
 
 function modal(title, body) {
   const el = document.createElement('div');
@@ -315,14 +315,101 @@ async function viewTransactions(p) {
   await load(true);
 }
 
+/* ---------- Cicilan ---------- */
+const INST_TYPES = ['KPR', 'Kartu Kredit', 'Kendaraan', 'Paylater', 'KTA', 'Elektronik', 'Lainnya'];
+const INST_ICON = { KPR: 'home', 'Kartu Kredit': 'credit_card', Kendaraan: 'directions_car', Paylater: 'shopping_cart', KTA: 'account_balance', Elektronik: 'devices' };
+const rateNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
+
+// Hitung cicilan: anuitas (efektif) atau flat. Pembulatan ke rupiah terdekat.
+function calc(it) {
+  const P = +it.price || 0, n = +it.tenor_months || 0, rate = +it.interest_rate || 0;
+  const paid = Math.min(+it.paid_count || 0, n);
+  let m = 0;
+  if (P && n) {
+    if (it.method === 'flat') m = (P + P * (rate / 100) * (n / 12)) / n;
+    else { const r = rate / 1200; m = r ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n; }
+  }
+  m = Math.round(m);
+  const left = Math.max(n - paid, 0);
+  return { monthly: m, paid, left, remaining: m * left, total: m * n, interest: m * n - P };
+}
+
+function instModal(it = {}) {
+  const opts = INST_TYPES.map((o) => `<option ${it.type === o ? 'selected' : ''}>${o}</option>`).join('');
+  const m = formModal(it.id ? 'Ubah Cicilan' : 'Tambah Cicilan', `
+    ${field('Nama cicilan', 'name', 'maxlength="60" placeholder="mis. KPR Rumah Cluster Anggrek"', it.name || '')}
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">Jenis</span><select name="type" class="${INP}">${opts}</select></label>
+    ${field('Harga / pokok pinjaman (Rp)', 'price', 'inputmode="numeric" data-money placeholder="0"', it.price ? it.price.toLocaleString('id-ID') : '')}
+    <div class="grid grid-cols-2 gap-gutter-sm">
+      ${field('Bunga per tahun (%)', 'interest_rate', 'inputmode="decimal" placeholder="0"', it.interest_rate != null ? String(it.interest_rate).replace('.', ',') : '')}
+      ${field('Tenor (bulan)', 'tenor_months', 'inputmode="numeric" placeholder="mis. 60"', it.tenor_months || '')}
+    </div>
+    ${field('Angsuran ke- (sudah dibayar)', 'paid_count', 'inputmode="numeric" placeholder="0"', it.paid_count ?? 0)}
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">Metode bunga</span><select name="method" class="${INP}"><option value="anuitas" ${it.method !== 'flat' ? 'selected' : ''}>Anuitas / efektif (umumnya KPR)</option><option value="flat" ${it.method === 'flat' ? 'selected' : ''}>Flat (umumnya kendaraan, kartu kredit)</option></select></label>
+    <div data-preview aria-live="polite" class="rounded px-3 py-2.5 bg-light-secondary-container/60 text-light-on-secondary-container text-body-sm"></div>`,
+  'Simpan', async (d, close) => {
+    await api(it.id ? `/installments/${it.id}` : '/installments', { method: it.id ? 'PUT' : 'POST', body: { name: d.name, type: d.type, price: num(d.price), interest_rate: rateNum(d.interest_rate), tenor_months: num(d.tenor_months), paid_count: num(d.paid_count), method: d.method } });
+    close(); toast('Cicilan disimpan'); route();
+  });
+  const f = m.el.querySelector('form'), pv = m.el.querySelector('[data-preview]'), E = f.elements;
+  const upd = () => {
+    const v = { price: num(E.price.value), interest_rate: rateNum(E.interest_rate.value), tenor_months: num(E.tenor_months.value), paid_count: num(E.paid_count.value), method: E.method.value };
+    if (!v.price || !v.tenor_months) { pv.textContent = 'Isi harga dan tenor untuk melihat hitungan cicilan.'; return; }
+    const c = calc(v);
+    pv.innerHTML = `Cicilan per bulan <b>${rp(c.monthly)}</b> • Sisa <b>${c.left}</b> angsuran (${rp(c.remaining)})`;
+  };
+  f.addEventListener('input', upd); upd();
+}
+
+function instItem(it) {
+  const c = calc(it), done = c.left === 0;
+  const pctPaid = Math.min(100, Math.round((c.paid / it.tenor_months) * 100));
+  const stat = (l, v, big) => `<div class="flex flex-col min-w-0"><span class="font-body text-body-sm text-light-on-surface-variant">${l}</span><span class="font-title ${big ? 'text-headline-sm text-light-primary' : 'text-title-sm'} tabular-nums truncate">${v}</span></div>`;
+  return `<div data-id="${it.id}" class="bg-light-surface-container-low/60 border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+    <div class="flex items-start justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-12 h-12 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico(INST_ICON[it.type] || 'receipt_long', 24, 1)}</div>
+        <div class="min-w-0"><h3 class="font-title text-title-sm truncate">${esc(it.name)}</h3><p class="font-body text-body-sm text-light-on-surface-variant">${esc(it.type)} • Bunga ${String(it.interest_rate).replace('.', ',')}%/thn ${it.method === 'flat' ? '(flat)' : '(anuitas)'}</p></div>
+      </div>
+      <span role="status" class="font-label text-label-sm px-2 py-0.5 rounded-sm shrink-0 tabular-nums ${done ? 'bg-success-container text-on-success-container' : 'bg-light-secondary-container text-light-on-secondary-container'}">${done ? 'Lunas' : `Angsuran ${c.paid}/${it.tenor_months}`}</span>
+    </div>
+    <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="${pctPaid}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres pembayaran cicilan"><div class="h-full rounded-full bg-light-primary-container" style="width:${pctPaid}%"></div></div>
+    <div class="grid grid-cols-2 gap-gutter-md">${stat('Cicilan per bulan', rp(c.monthly), true)}${stat('Sisa angsuran', done ? '0 bulan' : `${c.left} bulan`)}${stat('Sisa tagihan', rp(c.remaining))}${stat('Harga', rp(it.price))}</div>
+    <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Tenor ${it.tenor_months} bulan • Total bunga ${rp(Math.max(c.interest, 0))} • Total bayar ${rp(c.total)}</p>
+    <div class="flex items-center gap-1 -ml-1"><button type="button" data-pay ${done ? 'disabled' : ''} class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('check_circle', 16)}Bayar angsuran</button><button type="button" data-edit aria-label="Ubah cicilan" class="${ICON_BTN}">${ico('edit', 18)}</button><button type="button" data-del aria-label="Hapus cicilan" class="${ICON_BTN}">${ico('delete', 18)}</button></div>
+  </div>`;
+}
+
 /* ---------- Target ---------- */
 async function viewTarget(p) {
   shell('target');
-  const list = await api('/targets');
+  const isC = p.get('tab') === 'cicilan';
+  const list = await api(isC ? '/installments' : '/targets');
+  const tab = (k, l, on) => `<a href="#target${k === 'cicilan' ? '?tab=cicilan' : ''}" role="tab" aria-selected="${on}" class="px-3 py-1.5 rounded-sm font-label text-label-md transition-colors duration-state-change ${on ? 'bg-light-surface-container-lowest text-light-primary shadow-sm' : 'text-light-on-surface-variant hover:text-light-on-surface'}">${l}</a>`;
+  let body;
+  if (isC) {
+    const t = list.reduce((a, i) => { const c = calc(i); if (c.left > 0) { a.m += c.monthly; a.n++; } a.r += c.remaining; return a; }, { m: 0, r: 0, n: 0 });
+    const box = (l, v) => `<div class="rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-3"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-headline text-headline-sm tabular-nums truncate">${v}</p></div>`;
+    body = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm shrink-0">${box('Total cicilan per bulan', rp(t.m))}${box('Total sisa tagihan', rp(t.r))}${box('Cicilan berjalan', t.n)}</div>
+      <div id="ci" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map(instItem).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada cicilan. Klik “Tambah Cicilan” untuk mencatat KPR, kartu kredit, dan lainnya.</p>'}</div>`;
+  } else {
+    body = `<div id="tg" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div>`;
+  }
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
-    <header class="flex flex-wrap items-center justify-between gap-gutter-sm"><h1 class="font-headline text-headline-md">Target Tabungan</h1><button type="button" id="new-target" class="${BTN_P}">${ico('add', 18)}Atur Target Baru</button></header>
-    <div id="tg" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div></article>`;
-  $('#new-target').onclick = () => targetModal();
+    <header class="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Target</h1>
+      <div role="tablist" aria-label="Jenis target" class="inline-flex items-center p-1 rounded bg-light-surface-container-low border border-light-outline-variant gap-1">${tab('tabungan', 'Target Tabungan', !isC)}${tab('cicilan', 'Cicilan', isC)}</div>
+      <button type="button" id="new-item" class="${BTN_P}">${ico('add', 18)}${isC ? 'Tambah Cicilan' : 'Atur Target Baru'}</button></header>${body}</article>`;
+  $('#new-item').onclick = () => (isC ? instModal() : targetModal());
+  if (isC) {
+    $('#ci').addEventListener('click', async (e) => {
+      const wrap = e.target.closest('[data-id]'); if (!wrap) return;
+      const it = list.find((x) => x.id === +wrap.dataset.id);
+      if (e.target.closest('[data-pay]')) { await api(`/installments/${it.id}/pay`, { method: 'POST' }); toast('Angsuran dicatat'); route(); }
+      else if (e.target.closest('[data-edit]')) instModal(it);
+      else if (e.target.closest('[data-del]') && confirm(`Hapus cicilan “${it.name}”?`)) { await api('/installments/' + it.id, { method: 'DELETE' }); toast('Cicilan dihapus'); route(); }
+    });
+    return;
+  }
   $('#tg').addEventListener('click', async (e) => {
     const wrap = e.target.closest('[data-id]'); if (!wrap) return;
     const t = list.find((x) => x.id === +wrap.dataset.id);
