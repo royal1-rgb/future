@@ -5,6 +5,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rp = (n) => 'Rp ' + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
+const rp2 = (n) => 'Rp ' + Math.abs(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const r2 = (x) => Math.round(x * 100) / 100;
 const num = (s) => +String(s || '').replace(/\D/g, '');
 const pc = (v) => (v == null ? '–' : (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -320,7 +322,8 @@ const INST_TYPES = ['KPR', 'Kartu Kredit', 'Kendaraan', 'Paylater', 'KTA', 'Elek
 const INST_ICON = { KPR: 'home', 'Kartu Kredit': 'credit_card', Kendaraan: 'directions_car', Paylater: 'shopping_cart', KTA: 'account_balance', Elektronik: 'devices' };
 const rateNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
-// Hitung cicilan: anuitas (efektif) atau flat. Pembulatan ke rupiah terdekat.
+// Hitung cicilan: anuitas (efektif) atau flat. Cicilan bulanan dibulatkan 2 desimal,
+// total & bunga = cicilan x tenor (sama dengan kalkulator pinjaman pada umumnya).
 function calc(it) {
   const P = +it.price || 0, n = +it.tenor_months || 0, rate = +it.interest_rate || 0;
   const paid = Math.min(+it.paid_count || 0, n);
@@ -329,9 +332,9 @@ function calc(it) {
     if (it.method === 'flat') m = (P + P * (rate / 100) * (n / 12)) / n;
     else { const r = rate / 1200; m = r ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n; }
   }
-  m = Math.round(m);
-  const left = Math.max(n - paid, 0);
-  return { monthly: m, paid, left, remaining: m * left, total: m * n, interest: m * n - P };
+  m = r2(m);
+  const left = Math.max(n - paid, 0), total = r2(m * n);
+  return { monthly: m, paid, left, remaining: r2(m * left), total, interest: r2(total - P) };
 }
 
 function instModal(it = {}) {
@@ -356,7 +359,7 @@ function instModal(it = {}) {
     const v = { price: num(E.price.value), interest_rate: rateNum(E.interest_rate.value), tenor_months: num(E.tenor_months.value), paid_count: num(E.paid_count.value), method: E.method.value };
     if (!v.price || !v.tenor_months) { pv.textContent = 'Isi harga dan tenor untuk melihat hitungan cicilan.'; return; }
     const c = calc(v);
-    pv.innerHTML = `Cicilan per bulan <b>${rp(c.monthly)}</b> • Sisa <b>${c.left}</b> angsuran (${rp(c.remaining)})`;
+    pv.innerHTML = `Cicilan per bulan <b>${rp2(c.monthly)}</b> • Sisa <b>${c.left}</b> angsuran (${rp2(c.remaining)})`;
   };
   f.addEventListener('input', upd); upd();
 }
@@ -374,8 +377,8 @@ function instItem(it) {
       <span role="status" class="font-label text-label-sm px-2 py-0.5 rounded-sm shrink-0 tabular-nums ${done ? 'bg-success-container text-on-success-container' : 'bg-light-secondary-container text-light-on-secondary-container'}">${done ? 'Lunas' : `Angsuran ${c.paid}/${it.tenor_months}`}</span>
     </div>
     <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="${pctPaid}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres pembayaran cicilan"><div class="h-full rounded-full bg-light-primary-container" style="width:${pctPaid}%"></div></div>
-    <div class="grid grid-cols-2 gap-gutter-md">${stat('Cicilan per bulan', rp(c.monthly), true)}${stat('Sisa angsuran', done ? '0 bulan' : `${c.left} bulan`)}${stat('Sisa tagihan', rp(c.remaining))}${stat('Harga', rp(it.price))}</div>
-    <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Tenor ${it.tenor_months} bulan • Total bunga ${rp(Math.max(c.interest, 0))} • Total bayar ${rp(c.total)}</p>
+    <div class="grid grid-cols-2 gap-gutter-md">${stat('Cicilan per bulan', rp2(c.monthly), true)}${stat('Sisa angsuran', done ? '0 bulan' : `${c.left} bulan`)}${stat('Sisa tagihan', rp2(c.remaining))}${stat('Harga', rp(it.price))}</div>
+    <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Tenor ${it.tenor_months} bulan • Total bunga ${rp2(Math.max(c.interest, 0))} • Total bayar ${rp2(c.total)}</p>
     <div class="flex items-center gap-1 -ml-1"><button type="button" data-pay ${done ? 'disabled' : ''} class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('check_circle', 16)}Bayar angsuran</button><button type="button" data-edit aria-label="Ubah cicilan" class="${ICON_BTN}">${ico('edit', 18)}</button><button type="button" data-del aria-label="Hapus cicilan" class="${ICON_BTN}">${ico('delete', 18)}</button></div>
   </div>`;
 }
@@ -388,9 +391,9 @@ async function viewTarget(p) {
   const tab = (k, l, on) => `<a href="#target${k === 'cicilan' ? '?tab=cicilan' : ''}" role="tab" aria-selected="${on}" class="px-3 py-1.5 rounded-sm font-label text-label-md transition-colors duration-state-change ${on ? 'bg-light-surface-container-lowest text-light-primary shadow-sm' : 'text-light-on-surface-variant hover:text-light-on-surface'}">${l}</a>`;
   let body;
   if (isC) {
-    const t = list.reduce((a, i) => { const c = calc(i); if (c.left > 0) { a.m += c.monthly; a.n++; } a.r += c.remaining; return a; }, { m: 0, r: 0, n: 0 });
+    const t = list.reduce((a, i) => { const c = calc(i); if (c.left > 0) { a.m = r2(a.m + c.monthly); a.n++; } a.r = r2(a.r + c.remaining); return a; }, { m: 0, r: 0, n: 0 });
     const box = (l, v) => `<div class="rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-3"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-headline text-headline-sm tabular-nums truncate">${v}</p></div>`;
-    body = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm shrink-0">${box('Total cicilan per bulan', rp(t.m))}${box('Total sisa tagihan', rp(t.r))}${box('Cicilan berjalan', t.n)}</div>
+    body = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm shrink-0">${box('Total cicilan per bulan', rp2(t.m))}${box('Total sisa tagihan', rp2(t.r))}${box('Cicilan berjalan', t.n)}</div>
       <div id="ci" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map(instItem).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada cicilan. Klik “Tambah Cicilan” untuk mencatat KPR, kartu kredit, dan lainnya.</p>'}</div>`;
   } else {
     body = `<div id="tg" class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div>`;
