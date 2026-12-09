@@ -473,11 +473,10 @@ async function viewTransactions(p) {
   const f = state.tf;
   if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
   let items = [], days = {}, total = 0, seq = 0, busy = false;
-  const mHead = () => `<div class="grid grid-cols-4 rounded-md overflow-hidden bg-light-primary-container text-light-on-primary" role="tablist" aria-label="Periode transaksi">${PERIODS.map(([k, l]) => `<button type="button" role="tab" data-period="${k}" aria-selected="${k === f.period}" class="py-1.5 font-label text-label-md border-b-[3px] transition-colors duration-state-change ${k === f.period ? 'border-white' : 'border-transparent opacity-90 hover:bg-white/10'}">${l}</button>`).join('')}</div>
-    ${f.period === 'tahunan' ? '' : `<div class="flex items-center justify-between -my-1"><button type="button" data-shift="-1" aria-label="Sebelumnya" class="${ICON_BTN}">${ico('chevron_left', 22)}</button><span class="font-title text-title-sm tabular-nums">${periodNav(f)}</span><button type="button" data-shift="1" aria-label="Berikutnya" class="${ICON_BTN}">${ico('chevron_right', 22)}</button></div>`}
-    <div class="grid grid-cols-3 text-center rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-1.5 shadow-sm">${[['Pemasukan', 'text-success', 'sum-in'], ['Pengeluaran', 'text-light-error', 'sum-out'], ['Saldo', '', 'sum-bal']].map(([l, c, id]) => `<div class="min-w-0"><p class="font-label text-label-sm text-light-on-surface-variant">${l}</p><p id="${id}" class="font-title text-title-sm tabular-nums truncate ${c}">–</p></div>`).join('')}</div>`;
+  const mHead = () => `<div class="grid grid-cols-4 rounded-md overflow-hidden bg-light-primary-container text-light-on-primary" role="tablist" aria-label="Periode transaksi">${PERIODS.map(([k, l]) => `<button type="button" role="tab" data-period="${k}" aria-selected="${k === f.period}" class="py-1.5 font-label text-label-md border-b-[3px] transition-colors duration-state-change ${k === f.period ? 'border-white' : 'border-transparent opacity-90 hover:bg-white/10'}">${l}</button>`).join('')}</div>`;
+  const navHtml = () => (f.period === 'tahunan' ? '' : `<div class="inline-flex items-center gap-0.5 -ml-1.5"><button type="button" data-shift="-1" aria-label="Sebelumnya" class="${ICON_BTN} !w-7 !h-7">${ico('chevron_left', 22)}</button><span class="font-title text-title-sm tabular-nums">${periodNav(f)}</span><button type="button" data-shift="1" aria-label="Berikutnya" class="${ICON_BTN} !w-7 !h-7">${ico('chevron_right', 22)}</button></div>`);
   $('#view').innerHTML = `<article class="${CARD} max-lg:!p-2.5 flex flex-col gap-gutter-md max-lg:gap-1.5 flex-1 min-h-0">
-    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md max-lg:sr-only">Transactions</h1><div class="flex items-center gap-gutter-sm max-lg:ml-auto"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
+    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md max-lg:sr-only">Transactions</h1><div id="m-nav" class="lg:hidden">${navHtml()}</div><div class="flex items-center gap-gutter-sm max-lg:ml-auto"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
     <div id="m-head" class="lg:hidden shrink-0 flex flex-col gap-1.5">${mHead()}</div>
     <div id="filters" class="shrink-0 flex flex-col gap-1.5 lg:gap-gutter-sm lg:flex-row lg:flex-wrap ${f.period === 'harian' ? '' : 'max-lg:hidden'}">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 max-lg:py-1 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
@@ -490,11 +489,13 @@ async function viewTransactions(p) {
     <div id="tx-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-3 lg:mx-0"><div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm"></div><div id="more" class="text-center py-3"></div></div></article>`;
 
   const setSum = (inc, exp) => {
+    if (!$('#sum-in')) return;
     $('#sum-in').innerHTML = sec(num0(inc)); $('#sum-out').textContent = num0(exp);
     $('#sum-bal').innerHTML = sec((inc - exp < 0 ? '-' : '') + num0(inc - exp));
   };
   const repaint = () => {
     $('#m-head').innerHTML = mHead();
+    $('#m-nav').innerHTML = navHtml();
     $('#filters').classList.toggle('max-lg:hidden', f.period !== 'harian');
   };
 
@@ -544,13 +545,13 @@ async function viewTransactions(p) {
   $('#f-cat').onchange = (e) => { f.category = e.target.value; load(true); };
   $('#f-month').onchange = (e) => { f.month = e.target.value; load(true); };
   $('#more').onclick = () => load();
-  $('#m-head').addEventListener('click', (e) => {
+  ['#m-head', '#m-nav'].forEach((sel) => $(sel).addEventListener('click', (e) => {
     const t = e.target.closest('[data-period]'), s = e.target.closest('[data-shift]');
     if (t) f.period = t.dataset.period;
     else if (s) f.ym = shiftYM(f.ym, (+s.dataset.shift) * (f.period === 'bulanan' ? 12 : 1));
     else return;
     repaint(); load(true);
-  });
+  }));
   $('#tx-list').addEventListener('click', (e) => {
     const d = e.target.closest('[data-drill]');
     if (d) { // ketuk baris rekap: masuk ke rincian periode tersebut
