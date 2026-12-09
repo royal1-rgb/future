@@ -95,10 +95,55 @@ function formModal(title, fields, submit, onSubmit) {
   return m;
 }
 
+/* ---------- Kategori ---------- */
+async function loadCats() {
+  state.cats = await api('/categories');
+  CATS.income = state.cats.income.map((c) => c.name); CATS.expense = state.cats.expense.map((c) => c.name);
+  ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
+}
+
+function catModal() {
+  const m = modal('Kelola Kategori', '<div data-body class="flex flex-col gap-gutter-md"></div>');
+  const body = m.el.querySelector('[data-body]');
+  let editing = null, err = '';
+  const draw = () => {
+    body.innerHTML = [['expense', 'Pengeluaran'], ['income', 'Pemasukan']].map(([t, l]) => `<section class="flex flex-col gap-gutter-sm"><h3 class="font-title text-title-sm">${l}</h3>
+      <ul class="flex flex-col rounded border border-light-outline-variant overflow-hidden">${state.cats[t].map((c) => (editing === c.id
+        ? `<li class="p-2 border-b border-light-outline-variant last:border-b-0"><form data-save="${c.id}" class="flex items-center gap-2"><input name="name" value="${esc(c.name)}" maxlength="40" aria-label="Nama kategori" class="${INP} !py-1.5"><button class="${BTN_P} !px-3 !py-1.5 shrink-0">Simpan</button><button type="button" data-cancel class="${BTN_S} !px-3 !py-1.5 shrink-0">Batal</button></form></li>`
+        : `<li class="flex items-center justify-between gap-2 pl-3 pr-1 py-1.5 border-b border-light-outline-variant last:border-b-0"><span class="font-body text-body-md min-w-0 break-words">${esc(c.name)}</span><span class="flex shrink-0"><button type="button" data-edit="${c.id}" aria-label="Ubah ${esc(c.name)}" class="${ICON_BTN}">${ico('edit', 18)}</button><button type="button" data-del="${c.id}" aria-label="Hapus ${esc(c.name)}" class="${ICON_BTN}">${ico('delete', 18)}</button></span></li>`)).join('') || '<li class="px-3 py-2 text-body-sm text-light-on-surface-variant">Belum ada kategori.</li>'}</ul>
+      <form data-add="${t}" class="flex gap-2"><input name="name" maxlength="40" placeholder="Kategori ${l.toLowerCase()} baru" aria-label="Kategori ${l.toLowerCase()} baru" autocomplete="off" class="${INP}"><button class="${BTN_P} shrink-0">${ico('add', 18)}Tambah</button></form></section>`).join('')
+      + `<p class="text-body-sm text-light-error ${err ? '' : 'hidden'}">${esc(err)}</p><p class="text-body-sm text-light-on-surface-variant">Mengubah nama kategori ikut mengubah nama di transaksi yang sudah ada.</p>`;
+    body.querySelector('[data-save] input')?.focus();
+  };
+  const run = async (fn, okMsg) => {
+    err = '';
+    try { state.cats = await fn(); await loadCats(); editing = null; if (okMsg) toast(okMsg); }
+    catch (x) { err = x.message; }
+    draw();
+  };
+  body.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) { editing = +b.dataset.edit; err = ''; draw(); }
+    else if (b.dataset.cancel !== undefined) { editing = null; err = ''; draw(); }
+    else if (b.dataset.del) {
+      const c = [...state.cats.income, ...state.cats.expense].find((x) => x.id === +b.dataset.del);
+      if (confirm(`Hapus kategori "${c.name}"?\nTransaksi lama tetap tersimpan dengan nama ini.`)) run(() => api('/categories/' + c.id, { method: 'DELETE' }), 'Kategori dihapus');
+    }
+  });
+  body.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = new FormData(e.target).get('name');
+    if (e.target.dataset.add) run(() => api('/categories', { method: 'POST', body: { type: e.target.dataset.add, name } }), 'Kategori ditambah');
+    else if (e.target.dataset.save) run(() => api('/categories/' + e.target.dataset.save, { method: 'PUT', body: { name } }), 'Kategori diubah');
+  });
+  draw();
+}
+
 /* ---------- Modal transaksi & target ---------- */
 function txModal(tx = {}) {
   const t0 = tx.type || 'expense';
-  const opts = (t) => CATS[t].map((c) => `<option ${tx.category === c ? 'selected' : ''}>${c}</option>`).join('');
+  // kategori transaksi lama yang sudah dihapus dari daftar tetap ditampilkan agar tidak berubah diam-diam
+  const opts = (t) => (tx.category && t === t0 && !CATS[t].includes(tx.category) ? [...CATS[t], tx.category] : CATS[t]).map((c) => `<option ${tx.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
   const seg = ['expense', 'income'].map((t) => `<label class="cursor-pointer"><input type="radio" name="type" value="${t}" class="peer sr-only" ${t === t0 ? 'checked' : ''}><span class="flex items-center justify-center px-3 py-2.5 rounded border border-light-outline-variant font-label text-label-lg text-light-on-surface-variant peer-checked:bg-light-secondary-container peer-checked:text-light-on-secondary-container peer-checked:border-light-primary peer-focus-visible:ring-2 peer-focus-visible:ring-light-primary">${t === 'income' ? 'Pemasukan' : 'Pengeluaran'}</span></label>`).join('');
   const m = formModal(tx.id ? 'Ubah Transaksi' : 'Catat Transaksi', `
     <div class="grid grid-cols-2 gap-gutter-sm">${seg}</div>
@@ -117,7 +162,7 @@ function txModal(tx = {}) {
     catch (x) { toast(x.message); }
   });
   m.el.querySelectorAll('[name=type]').forEach((r) => r.addEventListener('change', () => {
-    m.el.querySelector('[name=category]').innerHTML = CATS[r.value].map((c) => `<option>${c}</option>`).join('');
+    m.el.querySelector('[name=category]').innerHTML = CATS[r.value].map((c) => `<option>${esc(c)}</option>`).join('');
   }));
 }
 
@@ -323,7 +368,7 @@ async function viewDashboard() {
 
 /* ---------- Transactions ---------- */
 const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
+let ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
 
 // Satu grid per tanggal: 4 kolom (Kategori | Catatan | Pemasukan | Pengeluaran). Lebar kolom dipakai
 // bersama (subgrid) oleh header tanggal & semua barisnya agar angka sejajar di bawah keterangan kolom.
@@ -592,7 +637,7 @@ async function viewSettings() {
       <h1 class="font-headline text-headline-md mt-1">${esc(u.name)}</h1>
       <span class="font-body text-body-sm px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container max-w-full truncate">${esc(u.email)}</span>
     </div>
-    <div class="${CARD} !p-0 overflow-hidden">${row('m-edit', 'edit', 'Ubah Profil')}${row('m-pass', 'lock', 'Ubah Kata Sandi')}${row('m-out', 'logout', 'Keluar', 'text-light-error', 'text-light-error')}</div>
+    <div class="${CARD} !p-0 overflow-hidden">${row('m-edit', 'edit', 'Ubah Profil')}${row('m-cat', 'category', 'Kelola Kategori')}${row('m-pass', 'lock', 'Ubah Kata Sandi')}${row('m-out', 'logout', 'Keluar', 'text-light-error', 'text-light-error')}</div>
   </div>`;
   $('#view').innerHTML = `${mobile}<div class="hidden lg:grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
     <form id="f-profile" class="${CARD} flex flex-col gap-gutter-md" novalidate><h1 class="font-headline text-headline-sm">Profil</h1>
@@ -603,6 +648,7 @@ async function viewSettings() {
       ${field('Kata sandi saat ini', 'currentPassword', 'type="password" autocomplete="current-password"')}
       ${field('Kata sandi baru (min. 8 karakter)', 'newPassword', 'type="password" autocomplete="new-password"')}
       <p data-msg class="text-body-sm hidden"></p><div><button class="${BTN_P}">Ubah Kata Sandi</button></div></form>
+    <div class="${CARD} lg:col-span-2 flex flex-wrap items-center justify-between gap-gutter-md"><div><h2 class="font-headline text-headline-sm">Kategori</h2><p class="font-body text-body-sm text-light-on-surface-variant">Tambah atau ubah nama kategori yang muncul saat mencatat transaksi.</p></div><button type="button" id="d-cat" class="${BTN_S}">${ico('category', 18)}Kelola Kategori</button></div>
     <div class="${CARD} lg:col-span-2 flex flex-wrap items-center justify-between gap-gutter-md"><div><h2 class="font-headline text-headline-sm">Keluar</h2><p class="font-body text-body-sm text-light-on-surface-variant">Akhiri sesi di perangkat ini.</p></div><button type="button" id="logout" class="${BTN_S}">${ico('logout', 18)}Keluar</button></div></div>`;
   const wire = (id, done) => $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -612,8 +658,8 @@ async function viewSettings() {
   });
   wire('#f-profile', (r) => { state.user = r; });
   wire('#f-pass', () => $('#f-pass').reset());
-  $('#logout').onclick = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; route(); };
-  const logout = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; route(); };
+  $('#logout').onclick = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; state.catsFor = null; route(); };
+  const logout = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; state.catsFor = null; route(); };
   const editProfile = () => formModal('Ubah Profil', field('Nama', 'name', 'required maxlength="60"', state.user.name), 'Simpan', async (d, close) => {
     state.user = await api('/settings', { method: 'PUT', body: { name: d.name } }); close(); toast('Profil disimpan'); route();
   });
@@ -621,6 +667,7 @@ async function viewSettings() {
   $('#m-pass').onclick = () => formModal('Ubah Kata Sandi', `${field('Kata sandi saat ini', 'currentPassword', 'type="password" autocomplete="current-password"')}${field('Kata sandi baru (min. 8 karakter)', 'newPassword', 'type="password" autocomplete="new-password"')}`, 'Ubah Kata Sandi', async (d, close) => {
     await api('/settings', { method: 'PUT', body: d }); close(); toast('Kata sandi diubah');
   });
+  $('#m-cat').onclick = catModal; $('#d-cat').onclick = catModal;
   $('#m-out').onclick = logout;
 }
 
@@ -654,6 +701,7 @@ async function route() {
   if (!state.user) return viewAuth();
   const [name, qs] = location.hash.slice(1).split('?');
   const key = VIEWS[name] ? name : 'dashboard';
+  if (state.catsFor !== state.user.id) { try { await loadCats(); state.catsFor = state.user.id; } catch { /* pakai kategori bawaan */ } }
   try { await VIEWS[key](new URLSearchParams(qs || '')); state.keepTf = false; }
   catch (e) { const v = $('#view'); if (v) v.innerHTML = `<p class="text-center text-light-error py-gutter-xl">${esc(e.message)}</p>`; }
 }
