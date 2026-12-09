@@ -431,11 +431,11 @@ const AMT = 'text-right whitespace-nowrap font-title text-[13px] leading-5 lg:te
 
 const txRow = (t) => {
   const inc = t.type === 'income';
-  return `<button type="button" data-edit="${t.id}" aria-label="Ubah transaksi ${esc(t.category)}" class="col-span-4 grid [grid-template-columns:subgrid] items-start px-2.5 py-2.5 lg:px-3 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
-    <span class="min-w-0 font-body text-[12px] leading-5 lg:text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
-    <span class="min-w-0 font-body text-[13px] leading-5 lg:text-body-md text-light-on-surface break-words">${esc(t.note)}</span>
-    <span class="${AMT} text-success">${inc ? `<span class="sr-only">Pemasukan </span>${RP}${sec(num0(t.amount), '***')}` : ''}</span>
-    <span class="${AMT} text-light-error">${inc ? '' : `<span class="sr-only">Pengeluaran </span>${RP}${num0(t.amount)}`}</span></button>`;
+  return `<button type="button" data-edit="${t.id}" aria-label="Ubah transaksi ${esc(t.category)}" class="col-span-4 grid [grid-template-columns:subgrid] items-start px-2.5 py-1.5 lg:py-2.5 lg:px-3 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
+    <span class="min-w-0 font-body text-[10px] leading-4 lg:leading-5 lg:text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
+    <span class="min-w-0 font-body text-[11px] leading-4 lg:leading-5 lg:text-body-md text-light-on-surface break-words">${esc(t.note)}</span>
+    <span class="${AMT} max-lg:!text-[11px] max-lg:!leading-4 text-success">${inc ? `<span class="sr-only">Pemasukan </span>${RP}${sec(num0(t.amount), '***')}` : ''}</span>
+    <span class="${AMT} max-lg:!text-[11px] max-lg:!leading-4 text-light-error">${inc ? '' : `<span class="sr-only">Pengeluaran </span>${RP}${num0(t.amount)}`}</span></button>`;
 };
 
 const dayGroup = (date, rows, tot) => {
