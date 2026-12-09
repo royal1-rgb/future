@@ -343,7 +343,7 @@ const dayGroup = (date, rows, tot) => {
   const [y, m, d] = date.split('-');
   const dow = DAYS_ID[new Date(date + 'T00:00:00Z').getUTCDay()];
   const lbl = 'font-label text-[10px] leading-4 lg:text-label-md text-light-on-surface-variant';
-  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="shrink-0 grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-1.5 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
+  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="shrink-0 grid grid-cols-[fit-content(8.5rem)_minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-1.5 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
     <header class="col-span-4 grid [grid-template-columns:subgrid] items-center px-2.5 py-2.5 lg:px-3 lg:py-2 bg-light-surface-container-low border-b border-light-outline-variant">
       <div class="col-span-2 min-w-0 flex items-center gap-gutter-sm"><span class="font-headline text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1"><span class="font-body text-[12px] lg:text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-[11px] lg:text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
       <div class="text-right"><p class="${lbl}">Pemasukan</p><p class="${AMT} text-success">${RP}${sec(num0(tot.income), '***')}</p></div>
