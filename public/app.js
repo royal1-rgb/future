@@ -219,10 +219,45 @@ function targetItem(t, actions, slide) {
 const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes']];
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
-const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'shrink-0'} z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-5 gap-1">${[...NAV.slice(0, 2), null, NAV[2], ['pengaturan', 'Akun', 'person']].map((x) => {
-  if (!x) return `<div class="flex justify-center"><button type="button" id="add-fab" aria-label="Catat transaksi" class="-mt-8 w-14 h-14 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface flex items-center justify-center shadow-lg active:scale-95 transition-transform duration-state-change">${ico('add', 28)}</button></div>`;
+// Menu bawah "Magnetic Dock": kotak putih meluncur (melar) mengikuti menu aktif, item aktif terangkat.
+const NAV_SLOT = { dashboard: 0, transactions: 1, target: 3, pengaturan: 4 }; // slot 2 = tombol tambah
+const NAV_LIFT = 14;
+let navPrev = null;
+const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'relative shrink-0'} z-20 bg-light-surface-container-low border-t border-light-outline-variant px-2 py-2 grid grid-cols-5">
+  <div id="nav-track" class="absolute inset-x-2 inset-y-2 pointer-events-none" aria-hidden="true"><span id="nav-puck" class="absolute left-0 top-0 h-full w-1/5 will-change-transform"><span class="block h-full mx-1 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-[0_8px_18px_-6px_rgba(83,0,183,0.35)]"></span></span></div>
+  ${[...NAV.slice(0, 2), null, NAV[2], ['pengaturan', 'Akun', 'person']].map((x) => {
+  if (!x) return `<div class="relative z-10 flex justify-center"><button type="button" id="add-fab" aria-label="Catat transaksi" class="-mt-8 w-14 h-14 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface flex items-center justify-center shadow-lg active:scale-90 transition-transform duration-state-change">${ico('add', 28)}</button></div>`;
   const [k, l, i] = x, on = k === active;
-  return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
+  return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="relative z-10 flex items-center justify-center py-1 ${on ? 'text-light-primary' : 'text-light-on-surface-variant'}"><span class="nav-in flex flex-col items-center gap-0.5 transition-transform duration-state-change active:scale-90" ${on ? `data-nav-on style="transform:translateY(-${NAV_LIFT}px)"` : ''}>${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></span></a>`; }).join('')}</nav>`;
+
+function animateNav(active) {
+  const puck = $('#nav-puck'); if (!puck) return;
+  const to = NAV_SLOT[active] ?? 0, from = navPrev ?? to;
+  navPrev = to;
+  const at = (n, y = NAV_LIFT, sx = 1, sy = 1) => `translate(${n * 100}%, -${y}px) scale(${sx}, ${sy})`;
+  puck.style.transform = at(to);
+  if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // 1) kotak melar saat meluncur lalu mengerut dengan sedikit memantul
+  puck.animate([
+    { transform: at(from), easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+    { transform: at((from + to) / 2, NAV_LIFT - 6, 1.35, 0.92), offset: 0.4, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+    { transform: at(to) },
+  ], { duration: 560 });
+  // 2) ikon + label menu aktif "terangkat" menyusul kotak
+  const on = $('[data-nav-on]');
+  if (on) on.animate([{ transform: 'translateY(0) scale(0.85)' }, { transform: `translateY(-${NAV_LIFT}px) scale(1)` }], { duration: 460, delay: 140, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' });
+  // 3) percikan kecil ketika kotak tiba
+  const track = $('#nav-track'); if (!track) return;
+  const cols = ['#6D28D9', '#D3BBFF', '#FFB68B', '#15803D', '#5300B7'];
+  setTimeout(() => {
+    for (let n = 0; n < 9; n++) {
+      const d = document.createElement('span'), a = (-Math.PI * (0.1 + 0.8 * Math.random())), r = 18 + Math.random() * 20, sz = 3 + Math.random() * 3;
+      d.style.cssText = `position:absolute;left:${to * 20 + 10}%;top:-${NAV_LIFT}px;width:${sz}px;height:${sz}px;border-radius:9999px;background:${cols[n % cols.length]}`;
+      track.appendChild(d);
+      d.animate([{ transform: 'translate(-50%,0) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}px), ${Math.sin(a) * r}px) scale(0.3)`, opacity: 0 }], { duration: 550 + Math.random() * 200, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' }).onfinish = () => d.remove();
+    }
+  }, 300);
+}
 
 function shell(active) {
   const u = state.user || {};
@@ -264,6 +299,7 @@ function shell(active) {
     </main>${bottomNav(active, !fit)}</div>`;
   $('#add-tx').onclick = () => txModal();
   $('#add-fab').onclick = () => txModal();
+  animateNav(active);
   $('#global-search').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#transactions?q=' + encodeURIComponent(e.target.value.trim()); });
   $('#view').innerHTML = `<p class="text-body-md text-light-on-surface-variant py-gutter-xl text-center">Memuat…</p>`;
 }
