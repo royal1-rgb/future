@@ -580,7 +580,19 @@ async function viewTarget(p) {
 async function viewSettings() {
   shell('pengaturan');
   const u = state.user;
-  $('#view').innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
+  const ini = esc((u.name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
+  const row = (id, icon, label, cls = '', ic = 'text-light-primary') => `<button type="button" id="${id}" class="w-full flex items-center gap-gutter-md px-gutter-md py-3.5 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change ${cls}"><span class="${ic}">${ico(icon, 22)}</span><span class="flex-1 font-title text-title-sm">${label}</span><span class="${ic}">${ico('arrow_forward', 20)}</span></button>`;
+  const mobile = `<div class="lg:hidden flex flex-col gap-gutter-md">
+    <div class="relative rounded-lg overflow-hidden border border-light-outline-variant h-32 bg-light-surface-container-low"><img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%"></div>
+    <div class="flex flex-col items-center text-center gap-1.5 -mt-14 relative z-10">
+      <div class="relative"><div class="w-24 h-24 rounded-full bg-light-primary-container text-light-on-primary border-4 border-light-surface flex items-center justify-center font-headline text-headline-lg shadow-sm">${ini}</div>
+        <button type="button" id="m-edit-av" aria-label="Ubah profil" class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-light-primary text-light-on-primary border-2 border-light-surface flex items-center justify-center">${ico('edit', 16)}</button></div>
+      <h1 class="font-headline text-headline-md mt-1">${esc(u.name)}</h1>
+      <span class="font-body text-body-sm px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container max-w-full truncate">${esc(u.email)}</span>
+    </div>
+    <div class="${CARD} !p-0 overflow-hidden">${row('m-edit', 'edit', 'Ubah Profil')}${row('m-pass', 'lock', 'Ubah Kata Sandi')}${row('m-out', 'logout', 'Keluar', 'text-light-error', 'text-light-error')}</div>
+  </div>`;
+  $('#view').innerHTML = `${mobile}<div class="hidden lg:grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
     <form id="f-profile" class="${CARD} flex flex-col gap-gutter-md" novalidate><h1 class="font-headline text-headline-sm">Profil</h1>
       ${field('Nama', 'name', 'required maxlength="60"', u.name)}
       <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">Email</span><input value="${esc(u.email)}" disabled class="${INP} opacity-70"></label>
@@ -599,6 +611,15 @@ async function viewSettings() {
   wire('#f-profile', (r) => { state.user = r; });
   wire('#f-pass', () => $('#f-pass').reset());
   $('#logout').onclick = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; route(); };
+  const logout = async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; route(); };
+  const editProfile = () => formModal('Ubah Profil', field('Nama', 'name', 'required maxlength="60"', state.user.name), 'Simpan', async (d, close) => {
+    state.user = await api('/settings', { method: 'PUT', body: { name: d.name } }); close(); toast('Profil disimpan'); route();
+  });
+  $('#m-edit').onclick = editProfile; $('#m-edit-av').onclick = editProfile;
+  $('#m-pass').onclick = () => formModal('Ubah Kata Sandi', `${field('Kata sandi saat ini', 'currentPassword', 'type="password" autocomplete="current-password"')}${field('Kata sandi baru (min. 8 karakter)', 'newPassword', 'type="password" autocomplete="new-password"')}`, 'Ubah Kata Sandi', async (d, close) => {
+    await api('/settings', { method: 'PUT', body: d }); close(); toast('Kata sandi diubah');
+  });
+  $('#m-out').onclick = logout;
 }
 
 /* ---------- Auth ---------- */
