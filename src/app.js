@@ -61,6 +61,60 @@ app.get('/api/auth/me', auth, ah(async (req, res) => {
   res.json(u);
 }));
 
+/* ---------- Kategori (bisa ditambah & diubah pengguna) ---------- */
+const DEFAULT_CATS = {
+  income: ['Gaji', 'Bonus', 'Investasi', 'Lainnya'],
+  expense: ['Kebutuhan', 'Makanan', 'Transportasi', 'Utilitas', 'Hiburan', 'Belanja', 'Kesehatan', 'Pendidikan', 'Lainnya'],
+};
+// Tabel dibuat otomatis saat pertama dipakai, jadi tidak perlu migrasi manual di Neon.
+let catsReady;
+const ensureCats = () => (catsReady ||= q(`create table if not exists categories (id serial primary key, user_id int not null references users(id) on delete cascade, type text not null check (type in ('income','expense')), name text not null, created_at timestamptz not null default now())`)
+  .then(() => q('create unique index if not exists uq_cat_user_type_name on categories (user_id, type, lower(name))'))
+  .catch((e) => { catsReady = null; throw e; }));
+const SEL_CATS = 'select id,type,name from categories where user_id=$1 order by id';
+async function userCats(uid) {
+  await ensureCats();
+  let rows = await q(SEL_CATS, [uid]);
+  if (!rows.length) { // pertama kali: isi bawaan + kategori yang sudah dipakai di transaksi lama
+    const used = await q('select distinct type, category name from transactions where user_id=$1 order by 1,2', [uid]);
+    const all = [...['income', 'expense'].flatMap((t) => DEFAULT_CATS[t].map((name) => ({ type: t, name }))), ...used];
+    await q('insert into categories(user_id,type,name) select $1, t, n from unnest($2::text[], $3::text[]) as x(t, n) on conflict do nothing', [uid, all.map((c) => c.type), all.map((c) => c.name)]);
+    rows = await q(SEL_CATS, [uid]);
+  }
+  return { income: rows.filter((r) => r.type === 'income'), expense: rows.filter((r) => r.type === 'expense') };
+}
+const catName = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+const dupMsg = (e, res) => (e.code === '23505' ? bad(res, 'Nama kategori sudah ada') : null);
+
+app.get('/api/categories', auth, ah(async (req, res) => res.json(await userCats(req.uid))));
+
+app.post('/api/categories', auth, ah(async (req, res) => {
+  const { type } = req.body || {}, name = catName(req.body?.name);
+  if (!['income', 'expense'].includes(type)) return bad(res, 'Jenis kategori tidak valid');
+  if (!name) return bad(res, 'Nama kategori wajib diisi');
+  await userCats(req.uid); // pastikan kategori bawaan sudah terisi sebelum menambah
+  try { await q('insert into categories(user_id,type,name) values($1,$2,$3)', [req.uid, type, name]); }
+  catch (e) { return dupMsg(e, res) || Promise.reject(e); }
+  res.status(201).json(await userCats(req.uid));
+}));
+
+app.put('/api/categories/:id', auth, ah(async (req, res) => {
+  const name = catName(req.body?.name);
+  if (!name) return bad(res, 'Nama kategori wajib diisi');
+  const [old] = await q('select id,type,name from categories where id=$1 and user_id=$2', [+req.params.id, req.uid]);
+  if (!old) return res.status(404).json({ error: 'Kategori tidak ditemukan' });
+  try { await q('update categories set name=$3 where id=$1 and user_id=$2', [old.id, req.uid, name]); }
+  catch (e) { return dupMsg(e, res) || Promise.reject(e); }
+  // transaksi lama ikut berganti nama agar riwayat & laporan tetap konsisten
+  if (old.name !== name) await q('update transactions set category=$4 where user_id=$1 and type=$2 and category=$3', [req.uid, old.type, old.name, name]);
+  res.json(await userCats(req.uid));
+}));
+
+app.delete('/api/categories/:id', auth, ah(async (req, res) => {
+  await q('delete from categories where id=$1 and user_id=$2', [+req.params.id, req.uid]);
+  res.json(await userCats(req.uid));
+}));
+
 app.put('/api/settings', auth, ah(async (req, res) => {
   const { name, currentPassword, newPassword } = req.body || {};
   if (name !== undefined) {
