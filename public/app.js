@@ -264,11 +264,11 @@ function shell(active) {
   const ini = esc((u.name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
   const BANNER = { dashboard: '', transactions: 'Transaksi', target: 'Target' };
   const hasBanner = active in BANNER;
-  const banner = !hasBanner ? '' : `<header class="lg:hidden relative shrink-0 h-[124px] overflow-hidden flex flex-col justify-between px-gutter-md pt-3 pb-8 text-light-on-primary">
+  const banner = !hasBanner ? '' : `<header class="lg:hidden relative shrink-0 h-[124px] overflow-hidden flex flex-col ${active === 'dashboard' ? 'justify-between' : 'justify-end'} px-gutter-md pt-3 pb-8 text-light-on-primary">
     <img src="/assets/hero.jpg" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
     <div class="absolute inset-0 bg-gradient-to-b from-hero-start/55 via-light-primary-container/30 to-hero-start/75" aria-hidden="true"></div>
     <svg class="absolute inset-x-0 bottom-0 w-full h-16 opacity-25" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C60 8 120 8 180 30S300 56 360 24V64H0Z" fill="#fff"/></svg>
-    <div class="relative flex items-center justify-between"><span class="w-9 h-9 rounded-xl bg-white/90 text-light-primary flex items-center justify-center font-label text-label-md">${ini}</span><a href="#pengaturan" aria-label="Pengaturan" class="w-9 h-9 rounded-xl bg-white/90 text-light-primary inline-flex items-center justify-center">${ico('settings', 20)}</a></div>
+    ${active === 'dashboard' ? `<div class="relative flex items-center justify-between"><span class="w-9 h-9 rounded-xl bg-white/90 text-light-primary flex items-center justify-center font-label text-label-md">${ini}</span><a href="#pengaturan" aria-label="Pengaturan" class="w-9 h-9 rounded-xl bg-white/90 text-light-primary inline-flex items-center justify-center">${ico('settings', 20)}</a></div>` : ''}
     <div class="relative min-w-0">${active === 'dashboard' ? `<p class="font-body text-body-sm text-white/80">Selamat Datang,</p><h1 class="font-headline text-headline-sm truncate">${esc(u.name)}</h1>` : `<h1 class="font-headline text-headline-md">${BANNER[active]}</h1>`}</div>
   </header>`;
   const fit = ['dashboard', 'transactions', 'target', 'pengaturan'].includes(active); // mobile: tinggi dikunci setinggi layar (dashboard muat satu layar; transaksi: hanya daftar yang bergulir)
