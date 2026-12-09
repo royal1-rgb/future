@@ -177,7 +177,7 @@ const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' :
 const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'shrink-0'} z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-4 gap-1">${[...NAV, ['pengaturan', 'Akun', 'person']].map(([k, l, i]) => { const on = k === active; return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
 
 function shell(active) {
-  const fit = active === 'dashboard'; // mobile: dashboard dibuat muat satu layar tanpa scroll
+  const fit = active === 'dashboard' || active === 'transactions'; // mobile: tinggi dikunci setinggi layar (dashboard muat satu layar; transaksi: hanya daftar yang bergulir)
   $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] ${fit ? 'max-lg:min-h-0 max-lg:h-[100dvh] max-lg:overflow-hidden' : ''} min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
     <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<a href="#pengaturan" aria-label="Akun saya" ${active === 'pengaturan' ? 'aria-current="page"' : ''} class="inline-flex items-center justify-center w-9 h-9 rounded-full border ${active === 'pengaturan' ? 'bg-light-secondary-container text-light-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'}">${ico('person', 20, active === 'pengaturan')}</a></header>
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
@@ -194,7 +194,7 @@ function shell(active) {
         <a href="#target?new=1" class="w-full inline-flex items-center justify-center px-3 py-2 rounded bg-hero-start text-light-on-primary hover:bg-hero-end transition-colors duration-state-change font-label text-label-md">Atur Target Baru</a>
       </div>
     </aside>
-    <main class="flex-1 min-w-0 ${fit ? 'mfit min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
+    <main class="flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
       <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 hidden lg:flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
@@ -343,7 +343,7 @@ const dayGroup = (date, rows, tot) => {
   const [y, m, d] = date.split('-');
   const dow = DAYS_ID[new Date(date + 'T00:00:00Z').getUTCDay()];
   const lbl = 'font-label text-[10px] leading-4 lg:text-label-md text-light-on-surface-variant';
-  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-1.5 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
+  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="shrink-0 grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-1.5 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
     <header class="col-span-4 grid [grid-template-columns:subgrid] items-center px-2.5 py-2.5 lg:px-3 lg:py-2 bg-light-surface-container-low border-b border-light-outline-variant">
       <div class="col-span-2 min-w-0 flex items-center gap-gutter-sm"><span class="font-headline text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1"><span class="font-body text-[12px] lg:text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-[11px] lg:text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
       <div class="text-right"><p class="${lbl}">Pemasukan</p><p class="${AMT} text-success">${RP}${sec(num0(tot.income), '***')}</p></div>
@@ -357,8 +357,8 @@ async function viewTransactions(p) {
   if (!keep || !state.tf) state.tf = { q: '', type: '', category: '', month: '' };
   const f = state.tf;
   if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
-  let items = [], days = {};
-  $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
+  let items = [], days = {}, total = 0, seq = 0, busy = false;
+  $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md flex-1 min-h-0">
     <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><div class="flex items-center gap-gutter-sm"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
     <div class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
@@ -368,19 +368,28 @@ async function viewTransactions(p) {
       </div>
       <label class="flex flex-col gap-1"><span class="font-label text-label-md text-light-on-surface-variant lg:sr-only">Bulan</span><input id="f-month" type="month" value="${esc(f.month)}" class="${INP} lg:w-44"></label>
     </div>
-    <div id="tx-list" class="flex flex-col gap-3 -mx-3 lg:mx-0 lg:gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
+    <div id="tx-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-3 lg:mx-0"><div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm"></div><div id="more" class="text-center py-3"></div></div></article>`;
 
   const load = async (reset) => {
-    if (reset) { items = []; days = {}; }
-    const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
-    const r = await api('/transactions?' + qs);
-    items = items.concat(r.items); Object.assign(days, r.days);
-    const groups = [];
-    for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
-    $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
-    $('#count').textContent = r.total + ' transaksi';
-    $('#more').innerHTML = items.length < r.total ? `<button type="button" class="${BTN_S}">Muat lebih banyak</button>` : '';
+    if (!reset && busy) return;
+    const tok = ++seq; busy = true;
+    if (reset) { items = []; days = {}; $('#tx-scroll').scrollTop = 0; }
+    try {
+      const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
+      const r = await api('/transactions?' + qs);
+      if (tok !== seq) return; // jawaban lama (filter sudah berubah)
+      items = items.concat(r.items); Object.assign(days, r.days); total = r.total;
+      const groups = [];
+      for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
+      $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
+      $('#count').textContent = r.total + ' transaksi';
+      $('#more').innerHTML = items.length < r.total ? `<button type="button" class="${BTN_S}">Muat lebih banyak</button>` : '';
+    } finally { if (tok === seq) busy = false; }
   };
+  $('#tx-scroll').addEventListener('scroll', (e) => {
+    const el = e.currentTarget;
+    if (items.length < total && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) load();
+  }, { passive: true });
   $('#f-q').addEventListener('input', debounce((e) => { f.q = e.target.value; load(true); }));
   $('#f-type').onchange = (e) => { f.type = e.target.value; load(true); };
   $('#f-cat').onchange = (e) => { f.category = e.target.value; load(true); };
