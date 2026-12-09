@@ -102,6 +102,10 @@ app.get('/api/transactions', auth, ah(async (req, res) => {
   if (['income', 'expense'].includes(type)) { p.push(type); w += ` and type=$${p.length}`; }
   if (/^\d{4}-\d{2}$/.test(month || '')) { p.push(month); w += ` and to_char(date,'YYYY-MM')=$${p.length}`; }
   if (category) { p.push(String(category).slice(0, 40)); w += ` and category=$${p.length}`; }
+  // Rentang tanggal (dipakai tab Harian/Mingguan/Bulanan/Tahunan di mobile)
+  const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(new Date(s));
+  if (isDate(req.query.from)) { p.push(req.query.from); w += ` and date>=$${p.length}`; }
+  if (isDate(req.query.to)) { p.push(req.query.to); w += ` and date<=$${p.length}`; }
   const limit = Math.min(Math.max(+req.query.limit || 20, 1), 100);
   const offset = Math.max(+req.query.offset || 0, 0);
   const items = await q(`select ${TX_COLS} from transactions where ${w} order by date desc,id desc limit ${limit} offset ${offset}`, p);
@@ -117,6 +121,35 @@ app.get('/api/transactions', auth, ah(async (req, res) => {
     }
   }
   res.json(out);
+}));
+
+// Rekap per periode untuk tab mobile: mingguan (minggu dalam 1 bulan, Minggu–Sabtu), bulanan (12 bulan dalam 1 tahun), tahunan (semua tahun).
+app.get('/api/periods', auth, ah(async (req, res) => {
+  const mode = ['mingguan', 'bulanan', 'tahunan'].includes(req.query.mode) ? req.query.mode : 'bulanan';
+  const today = todayWIB();
+  const ym = /^\d{4}-\d{2}$/.test(req.query.ym || '') ? req.query.ym : today.slice(0, 7);
+  const y = ym.slice(0, 4);
+  const sumOf = (data, test) => data.reduce((a, r) => (test(r.k) ? (a[r.type] += r.s, a) : a), { income: 0, expense: 0 });
+  let rows, from, to, fmt;
+  if (mode === 'mingguan') { from = ym + '-01'; to = addDays(addMonths(ym, 1) + '-01', -1); fmt = 'YYYY-MM-DD'; }
+  else if (mode === 'bulanan') { from = `${y}-01-01`; to = `${y}-12-31`; fmt = 'YYYY-MM'; }
+  else { from = '0001-01-01'; to = '9999-12-31'; fmt = 'YYYY'; }
+  const data = await q(`select to_char(date,'${fmt}') k,type,sum(amount)::float8 s from transactions where user_id=$1 and date>=$2 and date<=$3 group by 1,2`, [req.uid, from, to]);
+  if (mode === 'mingguan') {
+    rows = [];
+    for (let ws = addDays(from, -new Date(from + 'T00:00:00Z').getUTCDay()); ws <= to; ws = addDays(ws, 7)) {
+      const we = addDays(ws, 6), a = ws < from ? from : ws, b = we > to ? to : we;
+      rows.push({ n: rows.length + 1, from: ws, to: we, ...sumOf(data, (k) => k >= a && k <= b), current: today >= ws && today <= we });
+    }
+  } else if (mode === 'bulanan') {
+    const last = y < today.slice(0, 4) ? 12 : y === today.slice(0, 4) ? +today.slice(5, 7) : 0;
+    rows = Array.from({ length: last }, (_, i) => { const key = `${y}-${pad(i + 1)}`; return { key, label: MON[i], ...sumOf(data, (k) => k === key), current: key === today.slice(0, 7) }; });
+  } else {
+    const first = Math.min(+today.slice(0, 4), ...data.map((r) => +r.k));
+    rows = Array.from({ length: +today.slice(0, 4) - first + 1 }, (_, i) => { const key = String(+today.slice(0, 4) - i); return { key, label: key, ...sumOf(data, (k) => k === key), current: key === today.slice(0, 4) }; });
+  }
+  const total = sumOf(data, () => true);
+  res.json({ mode, ym, income: total.income, expense: total.expense, rows: mode === 'mingguan' ? rows.reverse() : mode === 'bulanan' ? rows.reverse() : rows });
 }));
 
 app.post('/api/transactions', auth, ah(async (req, res) => {
