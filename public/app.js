@@ -351,31 +351,80 @@ const dayGroup = (date, rows, tot) => {
     </header>${rows.map(txRow).join('')}</section>`;
 };
 
+/* Tab periode (mobile): Harian / Mingguan / Bulanan / Tahunan.
+   Harian = daftar transaksi per hari dalam 1 bulan; Mingguan = rekap minggu (Minggu–Sabtu) dalam 1 bulan;
+   Bulanan = rekap 12 bulan dalam 1 tahun; Tahunan = rekap semua tahun. Tanggal berupa string YYYY-MM-DD (WIB). */
+const PERIODS = [['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['tahunan', 'Tahunan']];
+const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const MQ = window.matchMedia('(max-width:1023px)');
+const ymd = (d) => d.toISOString().slice(0, 10);
+const shiftYM = (ym, n) => ymd(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1))).slice(0, 7);
+const monthEnd = (ym) => ymd(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)));
+const dm = (s) => `${s.slice(8, 10)}.${s.slice(5, 7)}`;
+const periodNav = (f) => (f.period === 'bulanan' ? f.ym.slice(0, 4) : `${MONTHS_ID[+f.ym.slice(5, 7) - 1]} ${f.ym.slice(0, 4)}`);
+
+const periodRow = (chip, top, inc, exp, cur, drill) => `<button type="button" data-drill="${drill}" class="col-span-3 grid [grid-template-columns:subgrid] items-center px-2.5 py-3 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
+  <span class="flex flex-col items-center gap-0.5">${top ? `<span class="font-body text-[12px] leading-4 text-light-on-surface-variant">${top}</span>` : ''}<span class="w-full whitespace-nowrap text-center px-2 py-1 rounded font-label text-[13px] leading-5 text-white tabular-nums ${cur ? 'bg-[#F5A94E]' : 'bg-light-outline'}">${chip}</span></span>
+  <span class="${AMT} text-success">Rp${sec(num0(inc), '***')}</span><span class="${AMT} text-light-error">Rp${num0(exp)}</span></button>`;
+
 async function viewTransactions(p) {
   shell('transactions');
   const keep = state.keepTf;
-  if (!keep || !state.tf) state.tf = { q: '', type: '', category: '', month: '' };
+  if (!keep || !state.tf) state.tf = { q: '', type: '', category: '', month: '', period: 'harian', ym: today().slice(0, 7) };
   const f = state.tf;
   if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
   let items = [], days = {}, total = 0, seq = 0, busy = false;
+  const mHead = () => `<div class="grid grid-cols-4 rounded-md overflow-hidden bg-light-primary-container text-light-on-primary" role="tablist" aria-label="Periode transaksi">${PERIODS.map(([k, l]) => `<button type="button" role="tab" data-period="${k}" aria-selected="${k === f.period}" class="py-2.5 font-label text-label-lg border-b-[3px] transition-colors duration-state-change ${k === f.period ? 'border-white' : 'border-transparent opacity-90 hover:bg-white/10'}">${l}</button>`).join('')}</div>
+    ${f.period === 'tahunan' ? '' : `<div class="flex items-center justify-between"><button type="button" data-shift="-1" aria-label="Sebelumnya" class="${ICON_BTN}">${ico('chevron_left', 22)}</button><span class="font-title text-title-sm tabular-nums">${periodNav(f)}</span><button type="button" data-shift="1" aria-label="Berikutnya" class="${ICON_BTN}">${ico('chevron_right', 22)}</button></div>`}
+    <div class="grid grid-cols-3 text-center rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-2.5 shadow-sm">${[['Pemasukan', 'text-success', 'sum-in'], ['Pengeluaran', 'text-light-error', 'sum-out'], ['Saldo', '', 'sum-bal']].map(([l, c, id]) => `<div class="min-w-0"><p class="font-label text-label-md text-light-on-surface-variant">${l}</p><p id="${id}" class="font-title text-title-sm tabular-nums truncate ${c}">–</p></div>`).join('')}</div>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md flex-1 min-h-0">
     <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><div class="flex items-center gap-gutter-sm"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
-    <div class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap">
+    <div id="m-head" class="lg:hidden shrink-0 flex flex-col gap-gutter-sm">${mHead()}</div>
+    <div id="filters" class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap ${f.period === 'harian' ? '' : 'max-lg:hidden'}">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
       <div class="grid grid-cols-2 gap-gutter-sm lg:flex">
         <select id="f-type" aria-label="Filter jenis" class="${INP} lg:w-44"><option value="">Semua jenis</option><option value="income" ${f.type === 'income' ? 'selected' : ''}>Pemasukan</option><option value="expense" ${f.type === 'expense' ? 'selected' : ''}>Pengeluaran</option></select>
         <select id="f-cat" aria-label="Filter kategori" class="${INP} lg:w-44"><option value="">Semua kategori</option>${ALL_CATS.map((c) => `<option ${f.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       </div>
-      <label class="flex flex-col gap-1"><span class="font-label text-label-md text-light-on-surface-variant lg:sr-only">Bulan</span><input id="f-month" type="month" value="${esc(f.month)}" class="${INP} lg:w-44"></label>
+      <label class="max-lg:hidden flex flex-col gap-1"><span class="font-label text-label-md text-light-on-surface-variant lg:sr-only">Bulan</span><input id="f-month" type="month" value="${esc(f.month)}" class="${INP} lg:w-44"></label>
     </div>
     <div id="tx-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-3 lg:mx-0"><div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm"></div><div id="more" class="text-center py-3"></div></div></article>`;
 
+  const setSum = (inc, exp) => {
+    $('#sum-in').innerHTML = sec(num0(inc)); $('#sum-out').textContent = num0(exp);
+    $('#sum-bal').innerHTML = sec((inc - exp < 0 ? '-' : '') + num0(inc - exp));
+  };
+  const repaint = () => {
+    $('#m-head').innerHTML = mHead();
+    $('#filters').classList.toggle('max-lg:hidden', f.period !== 'harian');
+  };
+
+  // Mobile & tab selain Harian: rekap per minggu / bulan / tahun
+  const loadPeriods = async () => {
+    const tok = ++seq;
+    const r = await api(`/periods?mode=${f.period}&ym=${f.ym}`);
+    if (tok !== seq) return;
+    items = []; total = 0;
+    setSum(r.income, r.expense);
+    $('#count').textContent = ''; $('#more').innerHTML = '';
+    const rows = r.rows.map((x) => (f.period === 'mingguan'
+      ? periodRow(`${dm(x.from)} ~ ${dm(x.to)}`, `Minggu ${x.n}`, x.income, x.expense, x.current, 'harian')
+      : periodRow(x.label, '', x.income, x.expense, x.current, x.key)));
+    $('#tx-list').innerHTML = rows.length
+      ? `<section class="shrink-0 grid grid-cols-[8.25rem_1fr_1fr] gap-x-2 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">${rows.join('')}</section>`
+      : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada data.</p>';
+  };
+
   const load = async (reset) => {
+    if (MQ.matches && f.period !== 'harian') { $('#tx-scroll').scrollTop = 0; return loadPeriods(); }
     if (!reset && busy) return;
     const tok = ++seq; busy = true;
     if (reset) { items = []; days = {}; $('#tx-scroll').scrollTop = 0; }
     try {
-      const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
+      const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1 });
+      for (const k of ['q', 'type', 'category']) if (f[k]) qs.set(k, f[k]);
+      if (MQ.matches) { qs.set('from', f.ym + '-01'); qs.set('to', monthEnd(f.ym)); } // mobile: tab Harian = 1 bulan penuh
+      else if (f.month) qs.set('month', f.month);
       const r = await api('/transactions?' + qs);
       if (tok !== seq) return; // jawaban lama (filter sudah berubah)
       items = items.concat(r.items); Object.assign(days, r.days); total = r.total;
@@ -383,6 +432,7 @@ async function viewTransactions(p) {
       for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
       $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
       $('#count').textContent = r.total + ' transaksi';
+      if ($('#sum-in')) setSum(r.summary.income, r.summary.expense);
       $('#more').innerHTML = items.length < r.total ? `<button type="button" class="${BTN_S}">Muat lebih banyak</button>` : '';
     } finally { if (tok === seq) busy = false; }
   };
@@ -395,10 +445,28 @@ async function viewTransactions(p) {
   $('#f-cat').onchange = (e) => { f.category = e.target.value; load(true); };
   $('#f-month').onchange = (e) => { f.month = e.target.value; load(true); };
   $('#more').onclick = () => load();
+  $('#m-head').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-period]'), s = e.target.closest('[data-shift]');
+    if (t) f.period = t.dataset.period;
+    else if (s) f.ym = shiftYM(f.ym, (+s.dataset.shift) * (f.period === 'bulanan' ? 12 : 1));
+    else return;
+    repaint(); load(true);
+  });
   $('#tx-list').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-drill]');
+    if (d) { // ketuk baris rekap: masuk ke rincian periode tersebut
+      const k = d.dataset.drill;
+      if (k === 'harian') f.period = 'harian';
+      else if (/^\d{4}-\d{2}$/.test(k)) { f.period = 'harian'; f.ym = k; }
+      else { f.period = 'bulanan'; f.ym = k + '-' + f.ym.slice(5, 7); }
+      repaint(); load(true); return;
+    }
     const b = e.target.closest('[data-edit]');
     if (b) txModal(items.find((t) => t.id === +b.dataset.edit));
   });
+  if (state.mqh) MQ.removeEventListener('change', state.mqh);
+  state.mqh = () => { if ($('#m-head')) { repaint(); load(true); } };
+  MQ.addEventListener('change', state.mqh);
   await load(true);
 }
 
