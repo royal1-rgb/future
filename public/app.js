@@ -360,14 +360,16 @@ async function viewDashboard() {
     const all = (s.categories || []).filter((c) => c.amount > 0), total = all.reduce((a, c) => a + c.amount, 0);
     const wrap = (inner) => `<article class="col-span-2 lg:hidden ${CARD} !p-3 flex items-center gap-3 min-h-[104px]" aria-label="Pengeluaran per kategori bulan ini">${inner}</article>`;
     if (!total) return wrap('<p class="w-full text-center font-body text-body-sm text-light-on-surface-variant">Belum ada pengeluaran bulan ini.</p>');
-    const items = all.length > 5 ? [...all.slice(0, 4), { name: 'Lainnya', amount: all.slice(4).reduce((a, c) => a + c.amount, 0) }] : all;
-    const COLORS = ['#5300B7', '#8B5CF6', '#C4B5FD', '#FFB68B', '#15803D'];
+    const items = all; // semua kategori
+    const PAL = ['#5300B7', '#8B5CF6', '#C4B5FD', '#FFB68B', '#15803D', '#F59E0B', '#0EA5E9', '#EC4899', '#64748B', '#B45309', '#14B8A6', '#BA1A1A'];
+    const COLORS = items.map((_, i) => PAL[i % PAL.length]);
+    const pages = []; items.forEach((c, i) => { if (i % 4 === 0) pages.push([]); pages[pages.length - 1].push({ c, i }); });
     let off = 0;
     const arcs = items.map((c, i) => { const p = (c.amount / total) * 100, el = `<circle cx="18" cy="18" r="15.9155" fill="none" stroke="${COLORS[i]}" stroke-width="4.5" stroke-dasharray="${Math.max(0, p - (items.length > 1 ? 0.8 : 0)).toFixed(2)} ${(100 - p + (items.length > 1 ? 0.8 : 0)).toFixed(2)}" stroke-dashoffset="${(25 - off).toFixed(2)}"/>`; off += p; return el; }).join('');
     const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n)));
     const pct = (v) => { const x = (v / total) * 100; return x > 0 && x < 1 ? '<1%' : Math.round(x) + '%'; };
     return wrap(`<div class="relative w-20 h-20 shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full -rotate-0" role="img" aria-label="Diagram donat pengeluaran per kategori"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="#EDE7F6" stroke-width="4.5"/>${arcs}</svg><div class="absolute inset-0 flex flex-col items-center justify-center leading-tight"><span class="font-body text-[9px] text-light-on-surface-variant">Total</span><span class="font-title text-[12px] font-semibold tabular-nums">${short(total)}</span></div></div>
-      <div class="flex-1 min-w-0 flex flex-col gap-1"><h2 class="font-title text-label-md text-light-on-surface-variant">Pengeluaran per Kategori</h2><ul class="flex flex-col gap-0.5">${items.map((c, i) => `<li class="flex items-center gap-1.5 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:${COLORS[i]}"></span><span class="flex-1 min-w-0 truncate font-body text-body-sm">${esc(c.name)}</span><span class="font-label text-label-md tabular-nums">${pct(c.amount)}</span></li>`).join('')}</ul></div>`);
+      <div class="flex-1 min-w-0 flex flex-col gap-1"><h2 class="font-title text-label-md text-light-on-surface-variant">Pengeluaran per Kategori</h2><div id="cat-slide" class="flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${pages.map((pg) => `<ul class="snap-start shrink-0 w-full flex flex-col gap-0.5">${pg.map(({ c, i }) => `<li class="flex items-center gap-1.5 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:${COLORS[i]}"></span><span class="flex-1 min-w-0 truncate font-body text-body-sm">${esc(c.name)}</span><span class="font-label text-label-md tabular-nums">${pct(c.amount)}</span></li>`).join('')}</ul>`).join('')}</div>${pages.length > 1 ? `<div id="cat-dots" class="flex justify-center gap-1 pt-0.5" aria-hidden="true">${pages.map((_, n) => `<span class="h-1 rounded-full transition-all ${n ? 'w-1 bg-light-outline-variant' : 'w-3 bg-light-primary'}"></span>`).join('')}</div>` : ''}</div>`);
   })();
   $('#view').innerHTML = `
   <section aria-label="Ringkasan saldo dan arus kas" class="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
@@ -427,6 +429,8 @@ async function viewDashboard() {
     const r = await api('/transactions?limit=5&q=' + encodeURIComponent(e.target.value));
     $('#tx-list').innerHTML = r.items.length ? r.items.map((t) => txItem(t)).join('') : empty('Tidak ada transaksi yang cocok.');
   }));
+  const cs = $('#cat-slide'), cd = $('#cat-dots');
+  if (cs && cd) cs.addEventListener('scroll', () => { const n = Math.round(cs.scrollLeft / cs.clientWidth); [...cd.children].forEach((d, k) => { d.className = 'h-1 rounded-full transition-all ' + (k === n ? 'w-3 bg-light-primary' : 'w-1 bg-light-outline-variant'); }); }, { passive: true });
   const tl = $('#target-list');
   const slideBy = (d) => tl.scrollBy({ left: d * tl.clientWidth * 0.9, behavior: 'smooth' });
   if ($('#tg-prev')) { $('#tg-prev').onclick = () => slideBy(-1); $('#tg-next').onclick = () => slideBy(1); }
