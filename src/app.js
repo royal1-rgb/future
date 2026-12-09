@@ -94,18 +94,29 @@ const TX_COLS = `id,type,amount::float8 amount,category,note,to_char(date,'YYYY-
 app.get('/api/transactions', auth, ah(async (req, res) => {
   const p = [req.uid];
   let w = 'user_id=$1';
-  const { q: term, type, month } = req.query;
+  const { q: term, type, month, category } = req.query;
   if (term) {
     p.push('%' + String(term).replace(/[%_\\]/g, '\\$&') + '%');
     w += ` and (note ilike $${p.length} or category ilike $${p.length})`;
   }
   if (['income', 'expense'].includes(type)) { p.push(type); w += ` and type=$${p.length}`; }
   if (/^\d{4}-\d{2}$/.test(month || '')) { p.push(month); w += ` and to_char(date,'YYYY-MM')=$${p.length}`; }
+  if (category) { p.push(String(category).slice(0, 40)); w += ` and category=$${p.length}`; }
   const limit = Math.min(Math.max(+req.query.limit || 20, 1), 100);
   const offset = Math.max(+req.query.offset || 0, 0);
   const items = await q(`select ${TX_COLS} from transactions where ${w} order by date desc,id desc limit ${limit} offset ${offset}`, p);
   const [{ count }] = await q(`select count(*)::int count from transactions where ${w}`, p);
-  res.json({ items, total: count });
+  const out = { items, total: count };
+  if (req.query.groups === '1') { // ringkasan & total per hari untuk tampilan daftar bertanggal
+    const sums = await q(`select type,sum(amount)::float8 s from transactions where ${w} group by type`, p);
+    out.summary = { income: sums.find((r) => r.type === 'income')?.s || 0, expense: sums.find((r) => r.type === 'expense')?.s || 0 };
+    out.days = {};
+    if (items.length) {
+      const dr = await q(`select to_char(date,'YYYY-MM-DD') d,type,sum(amount)::float8 s from transactions where ${w} and date>=$${p.length + 1} and date<=$${p.length + 2} group by 1,2`, [...p, items[items.length - 1].date, items[0].date]);
+      for (const r of dr) (out.days[r.d] ||= { income: 0, expense: 0 })[r.type] = r.s;
+    }
+  }
+  res.json(out);
 }));
 
 app.post('/api/transactions', auth, ah(async (req, res) => {
