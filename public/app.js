@@ -321,29 +321,31 @@ async function viewDashboard() {
 const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
 
-// Satu grid per tanggal: kolom Pemasukan & Pengeluaran terpisah, lebarnya dipakai bersama (subgrid)
-// oleh header tanggal dan semua barisnya agar angka sejajar di bawah keterangan kolom.
+// Satu grid per tanggal: 4 kolom (Kategori | Catatan | Pemasukan | Pengeluaran). Lebar kolom dipakai
+// bersama (subgrid) oleh header tanggal & semua barisnya agar angka sejajar di bawah keterangan kolom.
+// Di mobile awalan "Rp" disembunyikan supaya kolom muat; keterangan kolom sudah jelas di header.
+const num0 = (n) => Math.round(Math.abs(n || 0)).toLocaleString('id-ID');
+const RP = '<span class="max-lg:hidden">Rp</span>';
+const AMT = 'text-right whitespace-nowrap font-title text-[13px] leading-5 lg:text-title-sm font-semibold tabular-nums';
+
 const txRow = (t) => {
-  const inc = t.type === 'income', amt = rpc(t.amount);
-  return `<button type="button" data-edit="${t.id}" aria-label="Ubah transaksi ${esc(t.category)}" class="col-span-3 lg:col-span-4 grid [grid-template-columns:subgrid] items-start px-3 py-3.5 lg:py-2.5 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
-    <div class="min-w-0 flex flex-col gap-0.5 lg:contents">
-      <span class="font-body text-[13px] leading-5 lg:text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
-      <span class="${t.note ? '' : 'max-lg:hidden'} font-body text-[15px] leading-6 lg:text-body-md lg:leading-5 text-light-on-surface break-words">${esc(t.note)}</span>
-    </div>
-    <span class="text-right whitespace-nowrap font-title text-[15px] leading-6 lg:text-title-sm lg:leading-5 font-semibold tabular-nums text-success">${inc ? `<span class="sr-only">Pemasukan </span>${sec(amt, 'Rp***')}` : ''}</span>
-    <span class="text-right whitespace-nowrap font-title text-[15px] leading-6 lg:text-title-sm lg:leading-5 font-semibold tabular-nums text-light-error">${inc ? '' : `<span class="sr-only">Pengeluaran </span>${amt}`}</span></button>`;
+  const inc = t.type === 'income';
+  return `<button type="button" data-edit="${t.id}" aria-label="Ubah transaksi ${esc(t.category)}" class="col-span-4 grid [grid-template-columns:subgrid] items-start px-2.5 py-2.5 lg:px-3 text-left border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
+    <span class="min-w-0 font-body text-[12px] leading-5 lg:text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
+    <span class="min-w-0 font-body text-[13px] leading-5 lg:text-body-md text-light-on-surface break-words">${esc(t.note)}</span>
+    <span class="${AMT} text-success">${inc ? `<span class="sr-only">Pemasukan </span>${RP}${sec(num0(t.amount), '***')}` : ''}</span>
+    <span class="${AMT} text-light-error">${inc ? '' : `<span class="sr-only">Pengeluaran </span>${RP}${num0(t.amount)}`}</span></button>`;
 };
 
 const dayGroup = (date, rows, tot) => {
   const [y, m, d] = date.split('-');
   const dow = DAYS_ID[new Date(date + 'T00:00:00Z').getUTCDay()];
-  const lbl = 'font-label text-label-sm lg:text-label-md text-light-on-surface-variant';
-  const val = 'font-title text-[15px] lg:text-title-sm font-semibold tabular-nums whitespace-nowrap';
-  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="grid grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-2 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
-    <header class="col-span-3 lg:col-span-4 grid [grid-template-columns:subgrid] items-center px-3 py-3 lg:py-2 bg-light-surface-container-low border-b border-light-outline-variant">
-      <div class="min-w-0 flex items-center gap-gutter-md lg:gap-gutter-sm lg:col-span-2"><span class="font-headline text-headline-lg lg:text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1.5 lg:gap-1"><span class="font-body text-body-md lg:text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-label-md lg:text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
-      <div class="text-right"><p class="${lbl}">Pemasukan</p><p class="${val} text-success">${sec(rpc(tot.income), 'Rp***')}</p></div>
-      <div class="text-right"><p class="${lbl}">Pengeluaran</p><p class="${val} text-light-error">${rpc(tot.expense)}</p></div>
+  const lbl = 'font-label text-[10px] leading-4 lg:text-label-md text-light-on-surface-variant';
+  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_auto_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto_auto] gap-x-1.5 lg:gap-x-4 rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
+    <header class="col-span-4 grid [grid-template-columns:subgrid] items-center px-2.5 py-2.5 lg:px-3 lg:py-2 bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="col-span-2 min-w-0 flex items-center gap-gutter-sm"><span class="font-headline text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1"><span class="font-body text-[12px] lg:text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-[11px] lg:text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
+      <div class="text-right"><p class="${lbl}">Pemasukan</p><p class="${AMT} text-success">${RP}${sec(num0(tot.income), '***')}</p></div>
+      <div class="text-right"><p class="${lbl}">Pengeluaran</p><p class="${AMT} text-light-error">${RP}${num0(tot.expense)}</p></div>
     </header>${rows.map(txRow).join('')}</section>`;
 };
 
@@ -366,7 +368,7 @@ async function viewTransactions(p) {
       </div>
       <label class="flex flex-col gap-1"><span class="font-label text-label-md text-light-on-surface-variant lg:sr-only">Bulan</span><input id="f-month" type="month" value="${esc(f.month)}" class="${INP} lg:w-44"></label>
     </div>
-    <div id="tx-list" class="flex flex-col gap-3 -mx-2 lg:mx-0 lg:gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
+    <div id="tx-list" class="flex flex-col gap-3 -mx-3 lg:mx-0 lg:gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
 
   const load = async (reset) => {
     if (reset) { items = []; days = {}; }
