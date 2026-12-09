@@ -486,7 +486,7 @@ async function viewTransactions(p) {
       </div>
       <label class="max-lg:hidden flex flex-col gap-1"><span class="font-label text-label-md text-light-on-surface-variant lg:sr-only">Bulan</span><input id="f-month" type="month" value="${esc(f.month)}" class="${INP} lg:w-44"></label>
     </div>
-    <div id="tx-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-3 lg:mx-0"><div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm"></div><div id="more" class="text-center py-3"></div></div></article>`;
+    <div id="tx-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-lg:pt-1.5"><div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm"></div><div id="more" class="text-center py-3"></div></div></article>`;
 
   const setSum = (inc, exp) => {
     if (!$('#sum-in')) return;
