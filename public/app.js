@@ -355,6 +355,20 @@ async function viewDashboard() {
   const kpi = (title, icon, iconCls, value, foot, eye, cls = '') => `<article class="h-full ${CARD} max-lg:!p-3 flex flex-col justify-between gap-2 lg:gap-gutter-sm ${cls}"><header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-label text-label-md lg:font-title lg:text-title-sm text-light-on-surface-variant">${title}</h2><span class="${iconCls}">${ico(icon)}</span></header><div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-title text-title-md lg:font-headline lg:text-[24px] lg:leading-8 lg:font-bold tabular-nums truncate min-w-0">${value}</p>${eye ? eyeBtn() : ''}</div><div class="flex items-center gap-gutter-sm">${foot}</div></article>`;
   const foot = (c, t) => `${c}<span class="font-body text-body-sm text-light-on-surface-variant">${t}</span>`;
   const rasioStrip = `<article class="col-span-2 lg:hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-3 flex items-center justify-between gap-gutter-sm"><div class="flex items-center gap-gutter-sm min-w-0"><div class="w-9 h-9 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">${ico('savings', 18)}</div><div class="min-w-0"><h2 class="font-title text-title-sm">Rasio Tabungan</h2><p class="font-body text-body-sm text-light-on-surface-variant">Dari total pemasukan</p></div></div><div class="flex items-center gap-gutter-sm shrink-0"><span class="font-headline text-headline-sm tabular-nums">${Math.max(0, k.savingsRatio).toString().replace('.', ',')}%</span><span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span></div></article>`;
+  // Grafik donat pengeluaran per kategori (bulan berjalan) - hanya mobile
+  const catStrip = (() => {
+    const all = (s.categories || []).filter((c) => c.amount > 0), total = all.reduce((a, c) => a + c.amount, 0);
+    const wrap = (inner) => `<article class="col-span-2 lg:hidden ${CARD} !p-3 flex items-center gap-3 min-h-[104px]" aria-label="Pengeluaran per kategori bulan ini">${inner}</article>`;
+    if (!total) return wrap('<p class="w-full text-center font-body text-body-sm text-light-on-surface-variant">Belum ada pengeluaran bulan ini.</p>');
+    const items = all.length > 5 ? [...all.slice(0, 4), { name: 'Lainnya', amount: all.slice(4).reduce((a, c) => a + c.amount, 0) }] : all;
+    const COLORS = ['#5300B7', '#8B5CF6', '#C4B5FD', '#FFB68B', '#15803D'];
+    let off = 0;
+    const arcs = items.map((c, i) => { const p = (c.amount / total) * 100, el = `<circle cx="18" cy="18" r="15.9155" fill="none" stroke="${COLORS[i]}" stroke-width="4.5" stroke-dasharray="${Math.max(0, p - (items.length > 1 ? 0.8 : 0)).toFixed(2)} ${(100 - p + (items.length > 1 ? 0.8 : 0)).toFixed(2)}" stroke-dashoffset="${(25 - off).toFixed(2)}"/>`; off += p; return el; }).join('');
+    const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n)));
+    const pct = (v) => { const x = (v / total) * 100; return x > 0 && x < 1 ? '<1%' : Math.round(x) + '%'; };
+    return wrap(`<div class="relative w-20 h-20 shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full -rotate-0" role="img" aria-label="Diagram donat pengeluaran per kategori"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="#EDE7F6" stroke-width="4.5"/>${arcs}</svg><div class="absolute inset-0 flex flex-col items-center justify-center leading-tight"><span class="font-body text-[9px] text-light-on-surface-variant">Total</span><span class="font-title text-[12px] font-semibold tabular-nums">${short(total)}</span></div></div>
+      <div class="flex-1 min-w-0 flex flex-col gap-1"><h2 class="font-title text-label-md text-light-on-surface-variant">Pengeluaran per Kategori</h2><ul class="flex flex-col gap-0.5">${items.map((c, i) => `<li class="flex items-center gap-1.5 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:${COLORS[i]}"></span><span class="flex-1 min-w-0 truncate font-body text-body-sm">${esc(c.name)}</span><span class="font-label text-label-md tabular-nums">${pct(c.amount)}</span></li>`).join('')}</ul></div>`);
+  })();
   $('#view').innerHTML = `
   <section aria-label="Ringkasan saldo dan arus kas" class="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
     <article class="lg:hidden col-span-2 bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-xl p-4 flex flex-col gap-1.5">
@@ -374,6 +388,7 @@ async function viewDashboard() {
     ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'), false, 'hidden lg:flex')}
     ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'), false, 'hidden lg:flex')}
     ${rasioStrip}
+    ${catStrip}
   </section>
 
   <section aria-label="Grafik arus kas dan ringkasan periode" class="grid grid-cols-1 lg:grid-cols-12 grid-rows-[minmax(0,1fr)] gap-gutter-md items-stretch flex-1 min-h-0 lg:min-h-[220px]">
