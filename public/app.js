@@ -358,10 +358,8 @@ async function viewTransactions(p) {
   const f = state.tf;
   if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
   let items = [], days = {};
-  const cell = (l, v, cls) => `<div class="min-w-0"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-title text-title-sm lg:text-title-md ${cls} tabular-nums">${v}</p></div>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
     <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><div class="flex items-center gap-gutter-sm"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
-    <div id="summary" class="shrink-0 grid grid-cols-3 gap-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-3 text-center"></div>
     <div class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
       <div class="grid grid-cols-2 gap-gutter-sm lg:flex">
@@ -377,9 +375,6 @@ async function viewTransactions(p) {
     const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
     const r = await api('/transactions?' + qs);
     items = items.concat(r.items); Object.assign(days, r.days);
-    const net = r.summary.income - r.summary.expense;
-    const n0 = (v) => Math.round(Math.abs(v)).toLocaleString('id-ID');
-    $('#summary').innerHTML = cell('Pemasukan', sec(n0(r.summary.income), '******'), 'text-success') + cell('Pengeluaran', n0(r.summary.expense), 'text-light-error') + cell('Saldo', sec((net < 0 ? '-' : '') + n0(net), '******'), 'text-light-on-surface');
     const groups = [];
     for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
     $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
