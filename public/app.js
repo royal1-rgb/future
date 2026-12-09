@@ -5,6 +5,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rp = (n) => 'Rp ' + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
+const rpc = (n) => 'Rp' + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
 const rp2 = (n) => 'Rp ' + Math.abs(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const r2 = (x) => Math.round(x * 100) / 100;
 const num = (s) => +String(s || '').replace(/\D/g, '');
@@ -32,7 +33,7 @@ const state = { user: null, period: 'bulanan' };
 
 // Privasi: saldo & pemasukan disamarkan secara default.
 const hidden = () => { try { return sessionStorage.getItem('sk_show') !== '1'; } catch { return true; } };
-const sec = (t) => `<span data-secret="${esc(t)}">${hidden() ? 'Rp ******' : esc(t)}</span>`;
+const sec = (t, mask = 'Rp ******') => `<span data-secret="${esc(t)}" data-mask="${esc(mask)}">${hidden() ? esc(mask) : esc(t)}</span>`;
 const eyeLabel = () => (hidden() ? 'Tampilkan saldo dan pemasukan' : 'Sembunyikan saldo dan pemasukan');
 const eyeBtn = (cls = ICON_BTN) => `<button type="button" data-eye aria-pressed="${!hidden()}" aria-label="${eyeLabel()}" title="${eyeLabel()}" class="${cls} shrink-0">${ico(hidden() ? 'visibility' : 'visibility_off', 20)}</button>`;
 
@@ -321,20 +322,20 @@ const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
 
 const txRow = (t) => {
-  const inc = t.type === 'income', amt = rp(t.amount);
-  return `<button type="button" data-edit="${t.id}" class="w-full text-left grid grid-cols-[minmax(0,32%)_minmax(0,1fr)_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto] items-start gap-gutter-sm px-3 py-2.5 border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
-    <span class="font-body text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
-    <span class="font-body text-body-md text-light-on-surface break-words">${esc(t.note)}</span>
-    <span class="font-title text-title-sm tabular-nums ${inc ? 'text-success' : 'text-light-error'}"><span class="sr-only">${inc ? 'Pemasukan' : 'Pengeluaran'} </span>${inc ? sec(amt) : amt}</span></button>`;
+  const inc = t.type === 'income', amt = rpc(t.amount);
+  return `<button type="button" data-edit="${t.id}" class="w-full text-left grid grid-cols-[minmax(0,30%)_minmax(0,1fr)_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto] items-start gap-x-gutter-md lg:gap-x-gutter-sm px-4 py-3.5 lg:px-3 lg:py-2.5 border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
+    <span class="font-body text-[15px] leading-6 lg:text-body-md lg:leading-5 text-light-on-surface-variant break-words">${esc(t.category)}</span>
+    <span class="font-body text-[15px] leading-6 lg:text-body-md lg:leading-5 text-light-on-surface break-words">${esc(t.note)}</span>
+    <span class="font-title text-[15px] leading-6 lg:text-title-sm lg:leading-5 font-semibold tabular-nums ${inc ? 'text-success' : 'text-light-error'}"><span class="sr-only">${inc ? 'Pemasukan' : 'Pengeluaran'} </span>${inc ? sec(amt, 'Rp***') : amt}</span></button>`;
 };
 
 const dayGroup = (date, rows, tot) => {
   const [y, m, d] = date.split('-');
   const dow = DAYS_ID[new Date(date + 'T00:00:00Z').getUTCDay()];
   return `<section aria-label="Transaksi ${d}.${m}.${y}" class="rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
-    <header class="flex items-center justify-between gap-gutter-sm px-3 py-2 bg-light-surface-container-low border-b border-light-outline-variant">
-      <div class="flex items-center gap-gutter-sm min-w-0"><span class="font-headline text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1"><span class="font-body text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
-      <div class="flex items-center gap-gutter-md font-title text-title-sm tabular-nums"><span class="text-success">${sec(rp(tot.income))}</span><span class="text-light-error">${rp(tot.expense)}</span></div>
+    <header class="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-1 px-4 py-3 lg:px-3 lg:py-2 bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="flex items-center gap-gutter-md lg:gap-gutter-sm min-w-0"><span class="font-headline text-headline-lg lg:text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1.5 lg:gap-1"><span class="font-body text-body-md lg:text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-label-md lg:text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
+      <div class="ml-auto flex items-center gap-gutter-md font-title text-[15px] lg:text-title-sm font-semibold tabular-nums"><span class="text-success">${sec(rpc(tot.income), 'Rp***')}</span><span class="text-light-error">${rpc(tot.expense)}</span></div>
     </header>${rows.map(txRow).join('')}</section>`;
 };
 
@@ -345,10 +346,10 @@ async function viewTransactions(p) {
   const f = state.tf;
   if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
   let items = [], days = {};
-  const cell = (l, v, cls) => `<div class="min-w-0"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-title text-title-sm lg:text-title-md ${cls} tabular-nums truncate">${v}</p></div>`;
+  const cell = (l, v, cls) => `<div class="min-w-0"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-title text-title-sm lg:text-title-md ${cls} tabular-nums">${v}</p></div>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
-    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span></header>
-    <div id="summary" class="shrink-0 grid grid-cols-[repeat(3,minmax(0,1fr))_auto] items-center gap-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2.5 text-center"></div>
+    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><div class="flex items-center gap-gutter-sm"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
+    <div id="summary" class="shrink-0 grid grid-cols-3 gap-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-3 text-center"></div>
     <div class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
       <div class="grid grid-cols-2 gap-gutter-sm lg:flex">
@@ -357,7 +358,7 @@ async function viewTransactions(p) {
       </div>
       <input id="f-month" type="month" value="${esc(f.month)}" aria-label="Filter bulan" class="${INP} lg:w-44">
     </div>
-    <div id="tx-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
+    <div id="tx-list" class="flex flex-col gap-3 lg:gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
 
   const load = async (reset) => {
     if (reset) { items = []; days = {}; }
@@ -365,7 +366,8 @@ async function viewTransactions(p) {
     const r = await api('/transactions?' + qs);
     items = items.concat(r.items); Object.assign(days, r.days);
     const net = r.summary.income - r.summary.expense;
-    $('#summary').innerHTML = cell('Pemasukan', sec(rp(r.summary.income)), 'text-success') + cell('Pengeluaran', rp(r.summary.expense), 'text-light-error') + cell('Saldo', sec((net < 0 ? '-' : '') + rp(net)), 'text-light-on-surface') + eyeBtn();
+    const n0 = (v) => Math.round(Math.abs(v)).toLocaleString('id-ID');
+    $('#summary').innerHTML = cell('Pemasukan', sec(n0(r.summary.income), '******'), 'text-success') + cell('Pengeluaran', n0(r.summary.expense), 'text-light-error') + cell('Saldo', sec((net < 0 ? '-' : '') + n0(net), '******'), 'text-light-on-surface');
     const groups = [];
     for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
     $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
@@ -563,7 +565,7 @@ fit(); window.addEventListener('resize', fit);
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-eye]')) return;
   try { sessionStorage.setItem('sk_show', hidden() ? '1' : '0'); } catch { /* abaikan */ }
-  document.querySelectorAll('[data-secret]').forEach((el) => { el.textContent = hidden() ? 'Rp ******' : el.dataset.secret; });
+  document.querySelectorAll('[data-secret]').forEach((el) => { el.textContent = hidden() ? (el.dataset.mask || 'Rp ******') : el.dataset.secret; });
   document.querySelectorAll('[data-eye]').forEach((el) => {
     el.setAttribute('aria-pressed', String(!hidden())); el.setAttribute('aria-label', eyeLabel()); el.title = eyeLabel();
     el.innerHTML = ico(hidden() ? 'visibility' : 'visibility_off', 20);
