@@ -65,7 +65,7 @@ const chip = (v, good = 'up') => {
 };
 const empty = (msg) => `<li class="list-none text-center text-body-md text-light-on-surface-variant py-gutter-xl">${msg}</li>`;
 const field = (label, name, attrs = '', val = '') => `<label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">${label}</span><input name="${name}" value="${esc(val)}" ${attrs} class="${INP}"></label>`;
-const brand = () => `<div class="flex items-center gap-gutter-sm"><div class="w-8 h-8 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', 18, 1)}</div><span class="font-headline text-headline-sm">Future Money Project</span></div>`;
+const brand = (sm) => `<div class="flex items-center gap-gutter-sm"><div class="${sm ? 'w-6 h-6' : 'w-8 h-8'} rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">${ico('account_balance_wallet', sm ? 14 : 18, 1)}</div><span class="font-headline ${sm ? 'text-title-md' : 'text-headline-sm'}">Future Money Project</span></div>`;
 
 function modal(title, body) {
   const el = document.createElement('div');
@@ -179,7 +179,7 @@ const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah"
 function shell(active) {
   const fit = ['dashboard', 'transactions', 'target', 'pengaturan'].includes(active); // mobile: tinggi dikunci setinggi layar (dashboard muat satu layar; transaksi: hanya daftar yang bergulir)
   $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] ${fit ? 'max-lg:min-h-0 max-lg:h-[100dvh] max-lg:overflow-hidden' : ''} min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
-    <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-3 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand()}<a href="#pengaturan" aria-label="Akun saya" ${active === 'pengaturan' ? 'aria-current="page"' : ''} class="inline-flex items-center justify-center w-9 h-9 rounded-full border ${active === 'pengaturan' ? 'bg-light-secondary-container text-light-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'}">${ico('person', 20, active === 'pengaturan')}</a></header>
+    <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-gutter-md py-1.5 bg-light-surface-container-lowest border-b border-light-outline-variant">${brand(true)}<a href="#pengaturan" aria-label="Akun saya" ${active === 'pengaturan' ? 'aria-current="page"' : ''} class="inline-flex items-center justify-center w-7 h-7 rounded-full border ${active === 'pengaturan' ? 'bg-light-secondary-container text-light-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'}">${ico('person', 16, active === 'pengaturan')}</a></header>
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
         <div class="hidden lg:block">${brand()}</div>
@@ -661,8 +661,8 @@ function fit() {
   const w = innerWidth, h = innerHeight;
   const z = w >= 1024 ? Math.max(0.5, Math.min(h / 960, w / 1280, 1.3)) : 1;
   document.documentElement.style.setProperty('--z', z.toFixed(3));
-  // Mobile: konten dashboard (di antara header & navigasi bawah, ±122px) diskalakan bila layar pendek.
-  const zm = w < 1024 ? Math.max(0.7, Math.min(1, (h - 122) / 600)) : 1;
+  // Mobile: konten dashboard (di antara header & navigasi bawah, ±102px) diskalakan bila layar pendek.
+  const zm = w < 1024 ? Math.max(0.7, Math.min(1, (h - 102) / 600)) : 1;
   document.documentElement.style.setProperty('--zm', zm.toFixed(3));
 }
 fit(); window.addEventListener('resize', fit);
