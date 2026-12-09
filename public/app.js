@@ -358,17 +358,20 @@ async function viewDashboard() {
   $('#view').innerHTML = `
   <section aria-label="Ringkasan saldo dan arus kas" class="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md items-stretch">
     <article class="lg:hidden col-span-2 bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-xl p-4 flex flex-col gap-1.5">
-      <span class="font-body text-body-md text-light-on-primary-container">Saldo Anda</span>
+      <div class="flex items-center justify-between gap-gutter-sm"><span class="font-body text-body-md text-light-on-primary-container">Saldo Anda</span>${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}</div>
       <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
-      <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
+      <div class="grid grid-cols-2 gap-gutter-sm pt-2 mt-0.5 border-t border-white/15">
+        <div class="min-w-0"><p class="font-label text-label-sm text-light-on-primary-container inline-flex items-center gap-1"><span class="text-green-300">${ico('arrow_downward', 14)}</span>Pemasukan</p><p class="font-title text-title-sm tabular-nums truncate">${sec(rp(k.income))}</p></div>
+        <div class="min-w-0"><p class="font-label text-label-sm text-light-on-primary-container inline-flex items-center gap-1"><span class="text-red-300">${ico('arrow_upward', 14)}</span>Pengeluaran</p><p class="font-title text-title-sm tabular-nums truncate">${rp(k.expense)}</p></div>
+      </div>
     </article>
     <article class="h-full bg-gradient-to-br from-hero-start to-hero-end text-light-on-primary rounded-lg p-gutter-lg hidden lg:flex lg:col-span-1 flex-col justify-between gap-gutter-sm">
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
       <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
     </article>
-    ${kpi('Pemasukan', 'trending_up', 'text-success', sec(rp(k.income)), foot(chip(k.incomeChange), 'Bulan ini'), true)}
-    ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'))}
+    ${kpi('Pemasukan', 'trending_up', 'text-success', sec(rp(k.income)), foot(chip(k.incomeChange), 'Bulan ini'), true, 'hidden lg:flex')}
+    ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'), false, 'hidden lg:flex')}
     ${kpi('Rasio Tabungan', 'savings', 'text-light-primary-container', Math.max(0, k.savingsRatio).toString().replace('.', ',') + '%', foot(`<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums bg-light-secondary-container text-light-on-secondary-container">${pc(k.savingsRatioChange)}</span>`, 'Dari pemasukan'), false, 'hidden lg:flex')}
     ${rasioStrip}
   </section>
