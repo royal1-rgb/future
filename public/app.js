@@ -104,10 +104,16 @@ function txModal(tx = {}) {
     ${field('Nominal (Rp)', 'amount', 'inputmode="numeric" data-money placeholder="0" autocomplete="off"', tx.amount ? tx.amount.toLocaleString('id-ID') : '')}
     <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-light-on-surface-variant">Kategori</span><select name="category" class="${INP}">${opts(t0)}</select></label>
     ${field('Tanggal', 'date', 'type="date"', tx.date || today())}
-    ${field('Catatan', 'note', 'maxlength="120" placeholder="Opsional, mis. Belanja bulanan"', tx.note || '')}`,
+    ${field('Catatan', 'note', 'maxlength="120" placeholder="Opsional, mis. Belanja bulanan"', tx.note || '')}
+    ${tx.id ? `<button type="button" data-del-tx class="self-start inline-flex items-center gap-1 text-light-error font-label text-label-md hover:underline">${ico('delete', 16)}Hapus transaksi</button>` : ''}`,
   'Simpan', async (d, close) => {
     await api(tx.id ? `/transactions/${tx.id}` : '/transactions', { method: tx.id ? 'PUT' : 'POST', body: { ...d, amount: num(d.amount) } });
-    close(); toast('Transaksi disimpan'); route();
+    close(); toast('Transaksi disimpan'); state.keepTf = true; route();
+  });
+  m.el.querySelector('[data-del-tx]')?.addEventListener('click', async () => {
+    if (!confirm('Hapus transaksi ini?')) return;
+    try { await api('/transactions/' + tx.id, { method: 'DELETE' }); m.close(); toast('Transaksi dihapus'); state.keepTf = true; route(); }
+    catch (x) { toast(x.message); }
   });
   m.el.querySelectorAll('[name=type]').forEach((r) => r.addEventListener('change', () => {
     m.el.querySelector('[name=category]').innerHTML = CATS[r.value].map((c) => `<option>${c}</option>`).join('');
@@ -311,35 +317,69 @@ async function viewDashboard() {
 }
 
 /* ---------- Transactions ---------- */
+const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const ALL_CATS = [...new Set([...CATS.income, ...CATS.expense])];
+
+const txRow = (t) => {
+  const inc = t.type === 'income', amt = rp(t.amount);
+  return `<button type="button" data-edit="${t.id}" class="w-full text-left grid grid-cols-[minmax(0,32%)_minmax(0,1fr)_auto] lg:grid-cols-[200px_minmax(0,1fr)_auto] items-start gap-gutter-sm px-3 py-2.5 border-b border-light-outline-variant last:border-b-0 hover:bg-light-surface-container-low/60 transition-colors duration-state-change">
+    <span class="font-body text-body-md text-light-on-surface-variant break-words">${esc(t.category)}</span>
+    <span class="font-body text-body-md text-light-on-surface break-words">${esc(t.note)}</span>
+    <span class="font-title text-title-sm tabular-nums ${inc ? 'text-success' : 'text-light-error'}"><span class="sr-only">${inc ? 'Pemasukan' : 'Pengeluaran'} </span>${inc ? sec(amt) : amt}</span></button>`;
+};
+
+const dayGroup = (date, rows, tot) => {
+  const [y, m, d] = date.split('-');
+  const dow = DAYS_ID[new Date(date + 'T00:00:00Z').getUTCDay()];
+  return `<section aria-label="Transaksi ${d}.${m}.${y}" class="rounded-md border border-light-outline-variant overflow-hidden bg-light-surface-container-lowest">
+    <header class="flex items-center justify-between gap-gutter-sm px-3 py-2 bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="flex items-center gap-gutter-sm min-w-0"><span class="font-headline text-headline-md tabular-nums leading-none">${d}</span><div class="flex flex-col items-start gap-1"><span class="font-body text-body-sm text-light-on-surface-variant tabular-nums leading-none">${m}.${y}</span><span class="font-label text-label-sm px-1.5 py-0.5 rounded-sm bg-light-surface-container-highest text-light-on-surface-variant leading-none">${dow}</span></div></div>
+      <div class="flex items-center gap-gutter-md font-title text-title-sm tabular-nums"><span class="text-success">${sec(rp(tot.income))}</span><span class="text-light-error">${rp(tot.expense)}</span></div>
+    </header>${rows.map(txRow).join('')}</section>`;
+};
+
 async function viewTransactions(p) {
   shell('transactions');
-  const f = { q: p.get('q') || '', type: '', month: '' };
-  let items = [], total = 0;
+  const keep = state.keepTf;
+  if (!keep || !state.tf) state.tf = { q: '', type: '', category: '', month: '' };
+  const f = state.tf;
+  if (p.get('q') !== null) { f.q = p.get('q') || ''; history.replaceState(null, '', '#transactions'); }
+  let items = [], days = {};
+  const cell = (l, v, cls) => `<div class="min-w-0"><p class="font-body text-body-sm text-light-on-surface-variant">${l}</p><p class="font-title text-title-sm lg:text-title-md ${cls} tabular-nums truncate">${v}</p></div>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md lg:flex-1 lg:min-h-0">
-    <header class="flex items-center justify-between gap-gutter-sm"><h1 class="font-headline text-headline-md">Transactions</h1><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span></header>
-    <div class="flex flex-wrap gap-gutter-sm">
+    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Transactions</h1><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span></header>
+    <div id="summary" class="shrink-0 grid grid-cols-[repeat(3,minmax(0,1fr))_auto] items-center gap-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2.5 text-center"></div>
+    <div class="shrink-0 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
-      <select id="f-type" aria-label="Filter jenis" class="${INP} sm:w-44"><option value="">Semua jenis</option><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select>
-      <input id="f-month" type="month" aria-label="Filter bulan" class="${INP} sm:w-44">
+      <div class="grid grid-cols-2 gap-gutter-sm lg:flex">
+        <select id="f-type" aria-label="Filter jenis" class="${INP} lg:w-44"><option value="">Semua jenis</option><option value="income" ${f.type === 'income' ? 'selected' : ''}>Pemasukan</option><option value="expense" ${f.type === 'expense' ? 'selected' : ''}>Pengeluaran</option></select>
+        <select id="f-cat" aria-label="Filter kategori" class="${INP} lg:w-44"><option value="">Semua kategori</option>${ALL_CATS.map((c) => `<option ${f.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      </div>
+      <input id="f-month" type="month" value="${esc(f.month)}" aria-label="Filter bulan" class="${INP} lg:w-44">
     </div>
-    <ul id="tx-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></ul><div id="more" class="text-center"></div></article>`;
+    <div id="tx-list" class="flex flex-col gap-gutter-sm lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div><div id="more" class="shrink-0 text-center"></div></article>`;
+
   const load = async (reset) => {
-    if (reset) items = [];
-    const qs = new URLSearchParams({ limit: 20, offset: items.length, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
+    if (reset) { items = []; days = {}; }
+    const qs = new URLSearchParams({ limit: 50, offset: items.length, groups: 1, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
     const r = await api('/transactions?' + qs);
-    items = items.concat(r.items); total = r.total;
-    $('#tx-list').innerHTML = items.length ? items.map((t) => txItem(t, true)).join('') : empty('Tidak ada transaksi ditemukan.');
-    $('#count').textContent = total + ' transaksi';
-    $('#more').innerHTML = items.length < total ? `<button type="button" class="${BTN_S}">Muat lebih banyak</button>` : '';
+    items = items.concat(r.items); Object.assign(days, r.days);
+    const net = r.summary.income - r.summary.expense;
+    $('#summary').innerHTML = cell('Pemasukan', sec(rp(r.summary.income)), 'text-success') + cell('Pengeluaran', rp(r.summary.expense), 'text-light-error') + cell('Saldo', sec((net < 0 ? '-' : '') + rp(net)), 'text-light-on-surface') + eyeBtn();
+    const groups = [];
+    for (const t of items) { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.rows.push(t); else groups.push({ date: t.date, rows: [t] }); }
+    $('#tx-list').innerHTML = groups.length ? groups.map((g) => dayGroup(g.date, g.rows, days[g.date] || { income: 0, expense: 0 })).join('') : '<p class="text-center text-body-md text-light-on-surface-variant py-gutter-xl">Tidak ada transaksi ditemukan.</p>';
+    $('#count').textContent = r.total + ' transaksi';
+    $('#more').innerHTML = items.length < r.total ? `<button type="button" class="${BTN_S}">Muat lebih banyak</button>` : '';
   };
   $('#f-q').addEventListener('input', debounce((e) => { f.q = e.target.value; load(true); }));
   $('#f-type').onchange = (e) => { f.type = e.target.value; load(true); };
+  $('#f-cat').onchange = (e) => { f.category = e.target.value; load(true); };
   $('#f-month').onchange = (e) => { f.month = e.target.value; load(true); };
   $('#more').onclick = () => load();
-  $('#tx-list').addEventListener('click', async (e) => {
-    const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
-    if (ed) txModal(items.find((t) => t.id === +ed.dataset.edit));
-    if (del && confirm('Hapus transaksi ini?')) { await api('/transactions/' + del.dataset.del, { method: 'DELETE' }); toast('Transaksi dihapus'); load(true); }
+  $('#tx-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-edit]');
+    if (b) txModal(items.find((t) => t.id === +b.dataset.edit));
   });
   await load(true);
 }
@@ -505,7 +545,7 @@ async function route() {
   if (!state.user) return viewAuth();
   const [name, qs] = location.hash.slice(1).split('?');
   const key = VIEWS[name] ? name : 'dashboard';
-  try { await VIEWS[key](new URLSearchParams(qs || '')); }
+  try { await VIEWS[key](new URLSearchParams(qs || '')); state.keepTf = false; }
   catch (e) { const v = $('#view'); if (v) v.innerHTML = `<p class="text-center text-light-error py-gutter-xl">${esc(e.message)}</p>`; }
 }
 
