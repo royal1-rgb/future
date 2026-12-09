@@ -262,10 +262,18 @@ function animateNav(active) {
 function shell(active) {
   const u = state.user || {};
   const ini = esc((u.name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
-  const dashHeader = `<header class="lg:hidden flex items-center justify-between gap-gutter-sm px-gutter-md pt-3 pb-1 bg-light-surface"><a href="#pengaturan" aria-label="Akun saya" class="flex items-center gap-gutter-sm min-w-0"><span class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-label text-label-lg shrink-0">${ini}</span><span class="flex flex-col min-w-0"><span class="font-body text-body-sm text-light-on-surface-variant">Selamat Datang,</span><span class="font-title text-title-md truncate">${esc(u.name)}</span></span></a><a href="#pengaturan" aria-label="Pengaturan" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface shrink-0">${ico('settings', 20)}</a></header>`;
+  const BANNER = { dashboard: '', transactions: 'Transaksi', target: 'Target' };
+  const hasBanner = active in BANNER;
+  const banner = !hasBanner ? '' : `<header class="lg:hidden relative shrink-0 h-[124px] overflow-hidden flex flex-col justify-between px-gutter-md pt-3 pb-8 text-light-on-primary">
+    <img src="/assets/hero.jpg" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
+    <div class="absolute inset-0 bg-gradient-to-b from-hero-start/55 via-light-primary-container/30 to-hero-start/75" aria-hidden="true"></div>
+    <svg class="absolute inset-x-0 bottom-0 w-full h-16 opacity-25" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C60 8 120 8 180 30S300 56 360 24V64H0Z" fill="#fff"/></svg>
+    <div class="relative flex items-center justify-between"><span class="w-9 h-9 rounded-xl bg-white/90 text-light-primary flex items-center justify-center font-label text-label-md">${ini}</span><a href="#pengaturan" aria-label="Pengaturan" class="w-9 h-9 rounded-xl bg-white/90 text-light-primary inline-flex items-center justify-center">${ico('settings', 20)}</a></div>
+    <div class="relative min-w-0">${active === 'dashboard' ? `<p class="font-body text-body-sm text-white/80">Selamat Datang,</p><h1 class="font-headline text-headline-sm truncate">${esc(u.name)}</h1>` : `<h1 class="font-headline text-headline-md">${BANNER[active]}</h1>`}</div>
+  </header>`;
   const fit = ['dashboard', 'transactions', 'target', 'pengaturan'].includes(active); // mobile: tinggi dikunci setinggi layar (dashboard muat satu layar; transaksi: hanya daftar yang bergulir)
   $('#app').innerHTML = `<div class="zoomed fit-h mx-auto w-full max-w-[1480px] ${fit ? 'max-lg:min-h-0 max-lg:h-[100dvh] max-lg:overflow-hidden' : ''} min-h-screen lg:min-h-0 lg:overflow-hidden flex flex-col lg:flex-row lg:border-x lg:border-light-outline-variant bg-light-surface">
-    ${active === 'dashboard' ? dashHeader : ''}
+    ${banner}
     <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg gap-gutter-lg overflow-y-auto">
       <div class="flex flex-col gap-gutter-lg">
         <div class="hidden lg:block">${brand()}</div>
@@ -280,7 +288,7 @@ function shell(active) {
         <a href="#target?new=1" class="w-full inline-flex items-center justify-center px-3 py-2 rounded bg-hero-start text-light-on-primary hover:bg-hero-end transition-colors duration-state-change font-label text-label-md">Atur Target Baru</a>
       </div>
     </aside>
-    <main class="flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
+    <main class="${hasBanner ? 'max-lg:-mt-5 max-lg:rounded-t-3xl max-lg:relative max-lg:z-10 max-lg:bg-light-surface max-lg:pt-4' : ''} flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
       <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 hidden lg:flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
@@ -469,7 +477,7 @@ async function viewTransactions(p) {
     ${f.period === 'tahunan' ? '' : `<div class="flex items-center justify-between -my-1"><button type="button" data-shift="-1" aria-label="Sebelumnya" class="${ICON_BTN}">${ico('chevron_left', 22)}</button><span class="font-title text-title-sm tabular-nums">${periodNav(f)}</span><button type="button" data-shift="1" aria-label="Berikutnya" class="${ICON_BTN}">${ico('chevron_right', 22)}</button></div>`}
     <div class="grid grid-cols-3 text-center rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-1.5 shadow-sm">${[['Pemasukan', 'text-success', 'sum-in'], ['Pengeluaran', 'text-light-error', 'sum-out'], ['Saldo', '', 'sum-bal']].map(([l, c, id]) => `<div class="min-w-0"><p class="font-label text-label-sm text-light-on-surface-variant">${l}</p><p id="${id}" class="font-title text-title-sm tabular-nums truncate ${c}">–</p></div>`).join('')}</div>`;
   $('#view').innerHTML = `<article class="${CARD} max-lg:!p-2.5 flex flex-col gap-gutter-md max-lg:gap-1.5 flex-1 min-h-0">
-    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md max-lg:text-title-md">Transactions</h1><div class="flex items-center gap-gutter-sm"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
+    <header class="flex items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md max-lg:sr-only">Transactions</h1><div class="flex items-center gap-gutter-sm max-lg:ml-auto"><span id="count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>${eyeBtn()}</div></header>
     <div id="m-head" class="lg:hidden shrink-0 flex flex-col gap-1.5">${mHead()}</div>
     <div id="filters" class="shrink-0 flex flex-col gap-1.5 lg:gap-gutter-sm lg:flex-row lg:flex-wrap ${f.period === 'harian' ? '' : 'max-lg:hidden'}">
       <label class="flex-1 min-w-[200px] flex items-center gap-gutter-sm px-3 py-2 max-lg:py-1 rounded bg-light-surface-container-low border border-light-outline-variant">${ico('search', 18)}<input id="f-q" type="search" value="${esc(f.q)}" placeholder="Cari catatan atau kategori..." class="w-full border-0 bg-transparent p-0 text-body-md placeholder:text-light-on-surface-variant focus:ring-0"></label>
@@ -643,7 +651,7 @@ async function viewTarget(p) {
     body = `<div id="tg" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md content-start max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-y-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto">${list.length ? list.map((t) => `<div data-id="${t.id}">${targetItem(t, true)}</div>`).join('') : '<p class="col-span-full text-center text-body-md text-light-on-surface-variant py-gutter-xl">Belum ada target. Mulai dengan “Atur Target Baru”.</p>'}</div>`;
   }
   $('#view').innerHTML = `<article class="${CARD} max-lg:!p-2.5 flex flex-col gap-gutter-md max-lg:gap-2 max-lg:flex-1 max-lg:min-h-0 lg:flex-1 lg:min-h-0">
-    <header class="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md">Target</h1>
+    <header class="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0"><h1 class="font-headline text-headline-md max-lg:sr-only">Target</h1>
       <div role="tablist" aria-label="Jenis target" class="inline-flex items-center p-1 rounded bg-light-surface-container-low border border-light-outline-variant gap-1">${tab('tabungan', 'Target Tabungan', !isC)}${tab('cicilan', 'Cicilan', isC)}</div>
       <button type="button" id="new-item" class="${BTN_P}">${ico('add', 18)}${isC ? 'Tambah Cicilan' : 'Atur Target Baru'}</button></header>${body}</article>`;
   $('#new-item').onclick = () => (isC ? instModal() : targetModal());
@@ -755,8 +763,8 @@ function fit() {
   const w = innerWidth, h = innerHeight;
   const z = w >= 1024 ? Math.max(0.5, Math.min(h / 960, w / 1280, 1.3)) : 1;
   document.documentElement.style.setProperty('--z', z.toFixed(3));
-  // Mobile: konten dashboard (di antara header & navigasi bawah, ±122px) diskalakan bila layar pendek.
-  const zm = w < 1024 ? Math.max(0.7, Math.min(1, (h - 122) / 600)) : 1;
+  // Mobile: konten dashboard (di antara header & navigasi bawah, ±166px) diskalakan bila layar pendek.
+  const zm = w < 1024 ? Math.max(0.7, Math.min(1, (h - 166) / 600)) : 1;
   document.documentElement.style.setProperty('--zm', zm.toFixed(3));
 }
 fit(); window.addEventListener('resize', fit);
