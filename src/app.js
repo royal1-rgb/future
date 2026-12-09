@@ -340,6 +340,7 @@ app.get('/api/summary', auth, ah(async (req, res) => {
   const [bal] = await q(`select coalesce(sum(case when type='income' then amount else -amount end),0)::float8 total,
     coalesce(sum(case when type='income' then amount else -amount end) filter (where date<$2),0)::float8 prev
     from transactions where user_id=$1`, [req.uid, cm + '-01']);
+  const catRows = await q(`select category, sum(amount)::float8 s from transactions where user_id=$1 and type='expense' and date>=$2 and date<$3 group by 1 order by 2 desc`, [req.uid, cm + '-01', nm + '-01']);
   const ratio = (i, e) => (i > 0 ? Math.round(((i - e) / i) * 1000) / 10 : 0);
   const kpi = {
     balance: bal.total, balanceChange: pct(bal.total, bal.prev),
@@ -380,6 +381,7 @@ app.get('/api/summary', auth, ah(async (req, res) => {
   const current = tot(curKeys), previous = tot(prevKeys);
   res.json({
     kpi,
+    categories: catRows.map((r) => ({ name: r.category, amount: r.s })),
     chart: {
       period, title, current, previous, change: pct(current.income, previous.income),
       bars: barKeys.map((k) => ({ label: label(k), income: val(k, 'income'), expense: val(k, 'expense'), active: k === activeKey })),
