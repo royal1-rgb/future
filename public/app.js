@@ -288,7 +288,7 @@ function shell(active) {
         <a href="#target?new=1" class="w-full inline-flex items-center justify-center px-3 py-2 rounded bg-hero-start text-light-on-primary hover:bg-hero-end transition-colors duration-state-change font-label text-label-md">Atur Target Baru</a>
       </div>
     </aside>
-    <main class="${hasBanner ? 'max-lg:-mt-5 max-lg:rounded-t-3xl max-lg:relative max-lg:z-10 max-lg:bg-light-surface max-lg:pt-4' : ''} flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
+    <main class="${hasBanner ? 'max-lg:-mt-5 max-lg:rounded-t-3xl max-lg:relative max-lg:z-10 max-lg:bg-light-surface ' + (active === 'transactions' ? 'max-lg:!pt-2 max-lg:!px-1.5' : 'max-lg:pt-4') : ''} flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
       <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 hidden lg:flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
