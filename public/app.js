@@ -174,7 +174,10 @@ function targetItem(t, actions, slide) {
 const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes']];
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
-const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'shrink-0'} z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-4 gap-1">${[...NAV, ['pengaturan', 'Akun', 'person']].map(([k, l, i]) => { const on = k === active; return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
+const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'shrink-0'} z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 grid grid-cols-5 gap-1">${[...NAV.slice(0, 2), null, NAV[2], ['pengaturan', 'Akun', 'person']].map((x) => {
+  if (!x) return `<div class="flex justify-center"><button type="button" id="add-fab" aria-label="Catat transaksi" class="-mt-8 w-14 h-14 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface flex items-center justify-center shadow-lg active:scale-95 transition-transform duration-state-change">${ico('add', 28)}</button></div>`;
+  const [k, l, i] = x, on = k === active;
+  return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex flex-col items-center justify-center gap-0.5 py-1 rounded ${on ? 'bg-light-secondary-container/70 text-light-primary' : 'text-light-on-surface-variant'}">${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></a>`; }).join('')}</nav>`;
 
 function shell(active) {
   const fit = ['dashboard', 'transactions', 'target', 'pengaturan'].includes(active); // mobile: tinggi dikunci setinggi layar (dashboard muat satu layar; transaksi: hanya daftar yang bergulir)
@@ -212,6 +215,7 @@ function shell(active) {
       <div id="view" class="flex flex-col ${fit ? 'flex-1 min-h-0 gap-2' : 'gap-gutter-md'} lg:gap-gutter-md lg:flex-1 lg:min-h-0"></div>
     </main>${bottomNav(active, !fit)}</div>`;
   $('#add-tx').onclick = () => txModal();
+  $('#add-fab').onclick = () => txModal();
   $('#global-search').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#transactions?q=' + encodeURIComponent(e.target.value.trim()); });
   $('#view').innerHTML = `<p class="text-body-md text-light-on-surface-variant py-gutter-xl text-center">Memuat…</p>`;
 }
@@ -265,7 +269,6 @@ async function viewDashboard() {
       <header class="flex items-center justify-between gap-gutter-sm"><h2 class="font-title text-title-sm text-light-on-primary-container">Total Sisa Saldo</h2><span class="text-light-on-primary-container">${ico('account_balance_wallet')}</span></header>
       <div class="flex items-center justify-between gap-gutter-sm min-w-0"><p class="font-headline text-headline-lg lg:text-[24px] tabular-nums truncate min-w-0">${sec((k.balance < 0 ? '-' : '') + rp(k.balance))}</p>${eyeBtn('inline-flex items-center justify-center w-8 h-8 rounded text-light-on-primary-container hover:bg-white/10 transition-colors duration-state-change')}</div>
       <div class="flex items-center gap-gutter-sm">${k.balanceChange == null ? '' : `<span class="font-label text-label-sm px-2 py-0.5 rounded-sm tabular-nums ${k.balanceChange >= 0 ? 'bg-success-container text-on-success-container' : 'bg-light-error-container text-light-on-error-container'}">${pc(k.balanceChange)}</span>`}<span class="font-body text-body-sm text-light-on-primary-container">dari bulan lalu</span></div>
-      <button type="button" id="add-tx-m" class="lg:hidden mt-1 w-full inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-primary hover:bg-light-secondary-container transition-colors duration-state-change font-label text-label-lg">${ico('add', 18)}Catat Transaksi</button>
     </article>
     ${kpi('Pemasukan', 'trending_up', 'text-success', sec(rp(k.income)), foot(chip(k.incomeChange), 'Bulan ini'), true)}
     ${kpi('Pengeluaran', 'trending_down', 'text-light-error', rp(k.expense), foot(chip(k.expenseChange, 'down'), k.expenseChange != null && k.expenseChange > 0 ? 'Lebih boros' : 'Lebih hemat'))}
@@ -309,7 +312,6 @@ async function viewDashboard() {
     const r = await api('/transactions?limit=5&q=' + encodeURIComponent(e.target.value));
     $('#tx-list').innerHTML = r.items.length ? r.items.map((t) => txItem(t)).join('') : empty('Tidak ada transaksi yang cocok.');
   }));
-  $('#add-tx-m').onclick = () => txModal();
   const tl = $('#target-list');
   const slideBy = (d) => tl.scrollBy({ left: d * tl.clientWidth * 0.9, behavior: 'smooth' });
   if ($('#tg-prev')) { $('#tg-prev').onclick = () => slideBy(-1); $('#tg-next').onclick = () => slideBy(1); }
