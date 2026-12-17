@@ -220,14 +220,14 @@ const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transact
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
 // Menu bawah "Magnetic Dock": kotak putih meluncur (melar) mengikuti menu aktif, item aktif terangkat.
-const NAV_SLOT = { dashboard: 0, transactions: 1, target: 3, pengaturan: 4 }; // slot 2 = tombol tambah
+const NAV_SLOT = { dashboard: 0, transactions: 1, target: 3, pengaturan: 4, calendar: 4 }; // slot 2 = tombol tambah
 const NAV_LIFT = 14;
 let navPrev = null;
 const bottomNav = (active, fixedBar = true) => `<nav aria-label="Navigasi bawah" class="lg:hidden ${fixedBar ? 'fixed bottom-0 left-0 right-0' : 'relative shrink-0'} z-20 bg-light-surface-container-low border-t border-light-outline-variant px-2 py-2 grid grid-cols-5">
   <div id="nav-track" class="absolute inset-x-2 inset-y-2 pointer-events-none" aria-hidden="true"><span id="nav-puck" class="absolute left-0 top-0 h-full w-1/5 will-change-transform"><span class="block h-full mx-1 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-[0_8px_18px_-6px_rgba(83,0,183,0.35)]"></span></span></div>
   ${[...NAV.slice(0, 2), null, NAV[2], ['pengaturan', 'Akun', 'person']].map((x) => {
   if (!x) return `<div class="relative z-10 flex justify-center"><button type="button" id="add-fab" aria-label="Catat transaksi" class="-mt-8 w-14 h-14 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface flex items-center justify-center shadow-lg active:scale-90 transition-transform duration-state-change">${ico('add', 28)}</button></div>`;
-  const [k, l, i] = x, on = k === active;
+  const [k, l, i] = x, on = k === active || (k === 'pengaturan' && active === 'calendar'); // Calendar ada di dalam menu Akun
   return `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="relative z-10 flex items-center justify-center py-1 ${on ? 'text-light-primary' : 'text-light-on-surface-variant'}"><span class="nav-in flex flex-col items-center gap-0.5 transition-transform duration-state-change active:scale-90" ${on ? `data-nav-on style="transform:translateY(-${NAV_LIFT}px)"` : ''}>${ico(i, 20, on)}<span class="font-label text-label-sm">${l}</span></span></a>`; }).join('')}</nav>`;
 
 function animateNav(active) {
@@ -712,7 +712,7 @@ async function viewSettings() {
       <h1 class="font-headline text-headline-md mt-1">${esc(u.name)}</h1>
       <span class="font-body text-body-sm px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container max-w-full truncate">${esc(u.email)}</span>
     </div>
-    <div class="${CARD} !p-0 overflow-hidden">${row('m-edit', 'edit', 'Ubah Profil')}${row('m-cat', 'category', 'Kelola Kategori')}${row('m-pass', 'lock', 'Ubah Kata Sandi')}${row('m-out', 'logout', 'Keluar', 'text-light-error', 'text-light-error')}</div>
+    <div class="${CARD} !p-0 overflow-hidden">${row('m-edit', 'edit', 'Ubah Profil')}${row('m-cat', 'category', 'Kelola Kategori')}${row('m-cal', 'calendar_month', 'Calendar')}${row('m-pass', 'lock', 'Ubah Kata Sandi')}${row('m-out', 'logout', 'Keluar', 'text-light-error', 'text-light-error')}</div>
   </div>`;
   $('#view').innerHTML = `${mobile}<div class="hidden lg:grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
     <form id="f-profile" class="${CARD} flex flex-col gap-gutter-md" novalidate><h1 class="font-headline text-headline-sm">Profil</h1>
@@ -743,6 +743,7 @@ async function viewSettings() {
     await api('/settings', { method: 'PUT', body: d }); close(); toast('Kata sandi diubah');
   });
   $('#m-cat').onclick = catModal; $('#d-cat').onclick = catModal;
+  $('#m-cal').onclick = () => { location.hash = '#calendar'; };
   $('#m-out').onclick = logout;
 }
 
