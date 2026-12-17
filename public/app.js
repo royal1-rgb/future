@@ -774,124 +774,110 @@ function viewAuth(mode = 'login') {
 const CAL_YEAR = 2027;
 const CAL_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+// turn.js (efek buka buku) + jQuery dimuat hanya saat menu Calendar dibuka
+let bookLibs;
+function loadBookLibs() {
+  const add = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat ' + src)); document.head.appendChild(s); });
+  return bookLibs ??= add('/vendor/jquery.min.js').then(() => add('/vendor/turn.js')).then(() => jQuery.noConflict(true)).catch((e) => { bookLibs = null; throw e; });
+}
+
 async function viewCalendar() {
   shell('calendar');
-  const N = CAL_MONTHS.length;
-  let i = state.calIdx ?? (new Date().getFullYear() === CAL_YEAR ? new Date().getMonth() : 0); // bulan berjalan bila tahunnya sama
+  const N = CAL_MONTHS.length, TOTAL = N + 2;               // sampul depan + 12 bulan + sampul belakang
+  const RATIO = 1863 / 1329;
+  const mq = matchMedia('(min-width: 1024px)');
   const src = (n) => `/assets/calendar/${String(n + 1).padStart(2, '0')}.webp`;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Setiap bulan = satu lembar; lembar berengsel di sisi kiri dan dibalik seperti halaman buku
-  const slides = CAL_MONTHS.map((m, n) => `<div data-page role="group" aria-roledescription="slide" aria-label="${m} ${CAL_YEAR}, ${n + 1} dari ${N}" style="z-index:${N - n};transform-origin:left center;transform-style:preserve-3d;will-change:transform" class="absolute inset-0">
-    <div class="absolute inset-0 bg-white flex items-center justify-center p-2 lg:p-3" style="backface-visibility:hidden;-webkit-backface-visibility:hidden">
-      <img src="${src(n)}" alt="Kalender ${m} ${CAL_YEAR}" width="1863" height="1329" ${Math.abs(n - i) > 1 ? 'loading="lazy"' : ''} draggable="false" class="max-w-full max-h-full object-contain">
-      <div class="un absolute inset-0 bg-black pointer-events-none" style="opacity:0"></div>
-      <div class="sh absolute inset-0 pointer-events-none" style="opacity:0;background:linear-gradient(to right,rgba(0,0,0,.45),rgba(0,0,0,0) 70%)"></div>
-    </div>
-    <div class="absolute inset-0 overflow-hidden" style="backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(to left,#f3eee3,#e4ddcc)">
-      <img src="${src(n)}" alt="" aria-hidden="true" draggable="false" class="absolute inset-0 w-full h-full object-contain p-2 lg:p-3 pointer-events-none" style="transform:scaleX(-1);opacity:.1">
-    </div></div>`).join('');
-  const navBtn = (id, side, label, icon) => `<button type="button" id="${id}" aria-label="${label}" class="absolute ${side}-2 top-1/2 -translate-y-1/2 z-[100] w-10 h-10 rounded-full bg-white/90 border border-light-outline-variant shadow-sm flex items-center justify-center text-light-on-surface hover:bg-light-secondary-container disabled:opacity-0 disabled:pointer-events-none transition-colors duration-state-change">${ico(icon, 24)}</button>`;
+  const monthPage = (n) => n + 2;                            // halaman ke-2 = Januari
+  let page = state.calPage ?? (new Date().getFullYear() === CAL_YEAR ? monthPage(new Date().getMonth()) : 1);
+  let view = [];                                             // nomor halaman yang sedang terlihat
+
+  const pages = [
+    `<div class="hard" style="background:linear-gradient(135deg,#1f3a5f,#12233c)!important;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:2px 8px 8px 2px"><span style="letter-spacing:.3em;font-size:12px;opacity:.7">SAKUKU</span><strong style="font-size:clamp(22px,4vw,44px)">Calendar</strong><strong style="font-size:clamp(28px,5vw,60px);color:#e9c46a">${CAL_YEAR}</strong></div>`,
+    ...CAL_MONTHS.map((m, n) => `<div style="background:#fff;display:flex;align-items:center;justify-content:center;padding:6px"><img src="${src(n)}" alt="Kalender ${m} ${CAL_YEAR}" width="1863" height="1329" draggable="false" style="max-width:100%;max-height:100%;object-fit:contain;pointer-events:none"></div>`),
+    `<div class="hard" style="background:linear-gradient(135deg,#12233c,#1f3a5f)!important;border-radius:8px 2px 2px 8px"></div>`,
+  ].join('');
+
+  const navBtn = (id, side, label, icon) => `<button type="button" id="${id}" aria-label="${label}" class="absolute ${side}-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/90 border border-light-outline-variant shadow-sm flex items-center justify-center text-light-on-surface hover:bg-light-secondary-container disabled:opacity-0 disabled:pointer-events-none transition-colors duration-state-change">${ico(icon, 24)}</button>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md flex-1 min-h-0">
     <header class="flex items-center justify-between gap-gutter-sm shrink-0">
       <div class="min-w-0"><h1 class="font-headline text-headline-md">Calendar ${CAL_YEAR}</h1><p id="cal-label" aria-live="polite" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></p></div>
       <button type="button" id="cal-zoom" class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('zoom_in', 18)}Perbesar</button>
     </header>
-    <div id="cal-stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Kalender ${CAL_YEAR}" style="touch-action:pan-y" class="relative flex-1 min-h-0 max-lg:flex-none max-lg:aspect-[1863/1329] rounded-md bg-white border border-light-outline-variant overflow-hidden select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
-      <div id="cal-track" class="absolute inset-0" style="perspective:2200px">${slides}</div>
-      <div aria-hidden="true" class="absolute inset-y-0 left-0 w-3 z-[90] pointer-events-none" style="background:linear-gradient(to right,rgba(0,0,0,.14),rgba(0,0,0,0))"></div>
-      ${navBtn('cal-prev', 'left', 'Bulan sebelumnya', 'chevron_left')}${navBtn('cal-next', 'right', 'Bulan berikutnya', 'chevron_right')}
+    <div id="cal-stage" tabindex="0" role="region" aria-roledescription="buku kalender" aria-label="Kalender ${CAL_YEAR}" class="relative flex-1 min-h-0 max-lg:flex-none max-lg:aspect-[1863/1329] rounded-md bg-light-surface-container-low flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+      <div id="cal-holder" class="w-full" style="height:10px"><div id="cal-book">${pages}</div></div>
+      ${navBtn('cal-prev', 'left', 'Halaman sebelumnya', 'chevron_left')}${navBtn('cal-next', 'right', 'Halaman berikutnya', 'chevron_right')}
     </div>
     <div id="cal-chips" role="tablist" aria-label="Pilih bulan" class="shrink-0 flex flex-wrap items-center justify-center gap-1"></div></article>`;
 
-  const stage = $('#cal-stage'), track = $('#cal-track');
-  const pg = [...track.children];
-  const chips = () => CAL_MONTHS.map((m, n) => `<button type="button" role="tab" aria-selected="${n === i}" data-go="${n}" class="px-2.5 py-1 rounded font-label text-label-md transition-colors duration-state-change ${n === i ? 'bg-light-primary-container text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-secondary-container'}">${m.slice(0, 3)}</button>`).join('');
-  const ui = () => {
-    $('#cal-label').textContent = `${CAL_MONTHS[i]} ${CAL_YEAR} • ${i + 1}/${N}`;
-    $('#cal-prev').disabled = i === 0; $('#cal-next').disabled = i === N - 1;
-    $('#cal-chips').innerHTML = chips();
-    pg.forEach((sl, n) => sl.setAttribute('aria-hidden', String(n !== i)));
-    state.calIdx = i;
+  const stage = $('#cal-stage');
+  const monthsIn = (v) => v.filter((p) => p >= 2 && p <= N + 1).map((p) => p - 2);
+  const chips = (act) => CAL_MONTHS.map((m, n) => `<button type="button" role="tab" aria-selected="${act.includes(n)}" data-go="${n}" class="px-2.5 py-1 rounded font-label text-label-md transition-colors duration-state-change ${act.includes(n) ? 'bg-light-primary-container text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-secondary-container'}">${m.slice(0, 3)}</button>`).join('');
+  const ui = (v) => {
+    view = v.filter(Boolean);
+    const ms = monthsIn(view);
+    $('#cal-label').textContent = !ms.length ? (view.includes(1) ? `Sampul • Calendar ${CAL_YEAR}` : `Penutup • Calendar ${CAL_YEAR}`)
+      : ms.length === 1 ? `${CAL_MONTHS[ms[0]]} ${CAL_YEAR} • ${ms[0] + 1}/${N}`
+      : `${CAL_MONTHS[ms[0]]} – ${CAL_MONTHS[ms[1]]} ${CAL_YEAR}`;
+    $('#cal-prev').disabled = view.includes(1); $('#cal-next').disabled = view.includes(TOTAL);
+    $('#cal-chips').innerHTML = chips(ms);
+    if (ms.length) state.calIdx = ms[0];
+    state.calPage = view[0];
   };
 
-  // Sudut lembar: 0 = terbuka rata, -180 = sudah dibalik ke kiri
-  const ang = pg.map((_, n) => (n < i ? -180 : 0));
-  const paint = (n, d) => {
-    ang[n] = d;
-    const el = pg[n];
-    el.style.transform = `rotateY(${d}deg)`;
-    el.querySelector('.sh').style.opacity = Math.max(0, Math.sin(-d * Math.PI / 180)) * 0.6; // bayangan lipatan
-    if (pg[n + 1]) pg[n + 1].querySelector('.un').style.opacity = 0.3 * (1 + d / 180);        // lembar di bawah ikut menggelap
+  let jq;
+  try { jq = await loadBookLibs(); }
+  catch (e) { $('#cal-holder').outerHTML = `<p class="font-body text-body-md text-light-on-surface-variant p-4">Kalender tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.</p>`; return; }
+  if (!document.body.contains(stage)) return;                // pindah menu selagi memuat
+
+  const dims = () => {
+    const wide = mq.matches, cw = stage.clientWidth - 16, ch = stage.clientHeight - 16;
+    const k = wide ? 2 : 1;
+    const h = Math.max(60, Math.min(ch, cw / (k * RATIO)));
+    return { wide, w: Math.floor(h * RATIO * k), h: Math.floor(h) };
   };
-  const tween = (n, from, to, ms) => new Promise((res) => {
-    if (still || ms <= 0) { paint(n, to); return res(); }
-    const t0 = performance.now();
-    const f = (t) => {
-      const p = Math.min(1, (t - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-      paint(n, from + (to - from) * e);
-      p < 1 ? requestAnimationFrame(f) : res();
-    };
-    requestAnimationFrame(f);
+  const holder = $('#cal-holder'), el = $('#cal-book');
+  const d0 = dims();
+  holder.style.height = d0.h + 'px';
+  const book = jq(el).turn({
+    width: d0.w, height: d0.h, display: d0.wide ? 'double' : 'single',
+    page, autoCenter: true, gradients: true, acceleration: true, duration: 900,
+    elevation: 60,
   });
-  pg.forEach((_, n) => paint(n, ang[n]));
-  ui();
+  book.bind('turned', (_e, _p, v) => ui(v));
+  ui(book.turn('view'));
 
-  let busy = false, target = i;
-  const run = async () => {
-    if (busy) return; busy = true;
-    while (i !== target) {
-      const ms = Math.abs(target - i) > 1 ? 260 : 850; // lompat jauh: lembar dibalik beruntun dengan cepat
-      if (target > i) { const k = i++; ui(); await tween(k, ang[k], -180, ms); }
-      else { const k = --i; ui(); await tween(k, ang[k], 0, ms); }
-    }
-    busy = false;
+  const fit = () => {
+    if (!document.body.contains(stage)) { ro.disconnect(); return; }
+    const d = dims();
+    holder.style.height = d.h + 'px';
+    const mode = d.wide ? 'double' : 'single';
+    if (book.turn('display') !== mode) { const p = book.turn('page'); book.turn('display', mode); book.turn('page', p); }
+    book.turn('size', d.w, d.h);
+    ui(book.turn('view'));
   };
-  const go = (n) => { target = Math.max(0, Math.min(N - 1, n)); run(); };
+  const ro = new ResizeObserver(fit); ro.observe(stage);
 
-  // Tarik lembar dengan jari / mouse
-  let x0 = null, dx = 0;
-  stage.addEventListener('pointerdown', (e) => { if (busy || e.target.closest('button')) return; x0 = e.clientX; dx = 0; stage.setPointerCapture(e.pointerId); });
-  stage.addEventListener('pointermove', (e) => {
-    if (x0 == null) return;
-    dx = e.clientX - x0;
-    const w = stage.clientWidth, a = Math.max(-180, Math.min(180, dx / w * 180));
-    if (i < N - 1) paint(i, a < 0 ? a : 0);
-    if (i > 0) paint(i - 1, a > 0 ? a - 180 : -180);
-  });
-  const end = async () => {
-    if (x0 == null) return;
-    const w = stage.clientWidth, d = dx; x0 = null; dx = 0;
-    busy = true;
-    if (d < -w * 0.15 && i < N - 1) { const k = i++; ui(); await tween(k, ang[k], -180, 450); }
-    else if (d > w * 0.15 && i > 0) { const k = --i; ui(); await tween(k, ang[k], 0, 450); }
-    else { // batal: kembalikan lembar
-      if (i < N - 1) await tween(i, ang[i], 0, 300);
-      if (i > 0) await tween(i - 1, ang[i - 1], -180, 300);
-    }
-    busy = false; target = i;
-  };
-  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
-
-  $('#cal-prev').onclick = () => go(i - 1);
-  $('#cal-next').onclick = () => go(i + 1);
-  $('#cal-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
-  const onKey = (e) => { // panah kiri/kanan; berhenti sendiri saat halaman berganti
+  $('#cal-prev').onclick = () => book.turn('previous');
+  $('#cal-next').onclick = () => book.turn('next');
+  $('#cal-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) book.turn('page', monthPage(+b.dataset.go)); });
+  const onKey = (e) => {
     if (!document.body.contains(stage)) { document.removeEventListener('keydown', onKey); return; }
     if (e.target.matches?.('input, textarea, select') || e.metaKey || e.ctrlKey) return;
-    if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === 'ArrowLeft') book.turn('previous'); else if (e.key === 'ArrowRight') book.turn('next');
   };
   document.addEventListener('keydown', onKey);
 
-  // Perbesar (layar penuh)
+  // Perbesar (layar penuh) — menampilkan bulan yang sedang terbuka
   $('#cal-zoom').onclick = () => {
-    const el = document.createElement('div');
-    el.className = 'fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-6';
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Kalender ${CAL_MONTHS[i]} ${CAL_YEAR}`);
-    el.innerHTML = `<img src="${src(i)}" alt="Kalender ${CAL_MONTHS[i]} ${CAL_YEAR}" class="max-w-full max-h-full object-contain rounded bg-white"><button type="button" aria-label="Tutup" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-white/90 text-light-on-surface flex items-center justify-center">${ico('close', 22)}</button>`;
-    const close = () => { el.remove(); document.removeEventListener('keydown', onEsc); };
+    const ms = monthsIn(view); if (!ms.length) return;
+    const z = document.createElement('div');
+    z.className = 'fixed inset-0 z-50 bg-black/85 flex items-center justify-center gap-2 p-3 sm:p-6';
+    z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', `Kalender ${ms.map((n) => CAL_MONTHS[n]).join(' dan ')} ${CAL_YEAR}`);
+    z.innerHTML = ms.map((n) => `<img src="${src(n)}" alt="Kalender ${CAL_MONTHS[n]} ${CAL_YEAR}" class="min-w-0 max-h-full object-contain rounded bg-white" style="max-width:${100 / ms.length}%">`).join('') + `<button type="button" aria-label="Tutup" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-white/90 text-light-on-surface flex items-center justify-center">${ico('close', 22)}</button>`;
+    const close = () => { z.remove(); document.removeEventListener('keydown', onEsc); };
     const onEsc = (e) => e.key === 'Escape' && close();
-    el.addEventListener('click', close); document.addEventListener('keydown', onEsc);
-    document.body.appendChild(el); el.querySelector('button').focus();
+    z.addEventListener('click', close); document.addEventListener('keydown', onEsc);
+    document.body.appendChild(z); z.querySelector('button').focus();
   };
 }
 
