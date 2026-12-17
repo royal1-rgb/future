@@ -780,45 +780,95 @@ async function viewCalendar() {
   let i = state.calIdx ?? (new Date().getFullYear() === CAL_YEAR ? new Date().getMonth() : 0); // bulan berjalan bila tahunnya sama
   const src = (n) => `/assets/calendar/${String(n + 1).padStart(2, '0')}.webp`;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const slides = CAL_MONTHS.map((m, n) => `<div role="group" aria-roledescription="slide" aria-label="${m} ${CAL_YEAR}, ${n + 1} dari ${N}" class="w-full h-full shrink-0 flex items-center justify-center p-2 lg:p-3"><img src="${src(n)}" alt="Kalender ${m} ${CAL_YEAR}" width="1863" height="1329" ${Math.abs(n - i) > 1 ? 'loading="lazy"' : ''} draggable="false" class="max-w-full max-h-full object-contain"></div>`).join('');
-  const navBtn = (id, side, label, icon) => `<button type="button" id="${id}" aria-label="${label}" class="absolute ${side}-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/90 border border-light-outline-variant shadow-sm flex items-center justify-center text-light-on-surface hover:bg-light-secondary-container disabled:opacity-0 disabled:pointer-events-none transition-colors duration-state-change">${ico(icon, 24)}</button>`;
+  // Setiap bulan = satu lembar; lembar berengsel di sisi kiri dan dibalik seperti halaman buku
+  const slides = CAL_MONTHS.map((m, n) => `<div data-page role="group" aria-roledescription="slide" aria-label="${m} ${CAL_YEAR}, ${n + 1} dari ${N}" style="z-index:${N - n};transform-origin:left center;transform-style:preserve-3d;will-change:transform" class="absolute inset-0">
+    <div class="absolute inset-0 bg-white flex items-center justify-center p-2 lg:p-3" style="backface-visibility:hidden;-webkit-backface-visibility:hidden">
+      <img src="${src(n)}" alt="Kalender ${m} ${CAL_YEAR}" width="1863" height="1329" ${Math.abs(n - i) > 1 ? 'loading="lazy"' : ''} draggable="false" class="max-w-full max-h-full object-contain">
+      <div class="un absolute inset-0 bg-black pointer-events-none" style="opacity:0"></div>
+      <div class="sh absolute inset-0 pointer-events-none" style="opacity:0;background:linear-gradient(to right,rgba(0,0,0,.45),rgba(0,0,0,0) 70%)"></div>
+    </div>
+    <div class="absolute inset-0 overflow-hidden" style="backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(to left,#f3eee3,#e4ddcc)">
+      <img src="${src(n)}" alt="" aria-hidden="true" draggable="false" class="absolute inset-0 w-full h-full object-contain p-2 lg:p-3 pointer-events-none" style="transform:scaleX(-1);opacity:.1">
+    </div></div>`).join('');
+  const navBtn = (id, side, label, icon) => `<button type="button" id="${id}" aria-label="${label}" class="absolute ${side}-2 top-1/2 -translate-y-1/2 z-[100] w-10 h-10 rounded-full bg-white/90 border border-light-outline-variant shadow-sm flex items-center justify-center text-light-on-surface hover:bg-light-secondary-container disabled:opacity-0 disabled:pointer-events-none transition-colors duration-state-change">${ico(icon, 24)}</button>`;
   $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md flex-1 min-h-0">
     <header class="flex items-center justify-between gap-gutter-sm shrink-0">
       <div class="min-w-0"><h1 class="font-headline text-headline-md">Calendar ${CAL_YEAR}</h1><p id="cal-label" aria-live="polite" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></p></div>
       <button type="button" id="cal-zoom" class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('zoom_in', 18)}Perbesar</button>
     </header>
     <div id="cal-stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Kalender ${CAL_YEAR}" style="touch-action:pan-y" class="relative flex-1 min-h-0 max-lg:flex-none max-lg:aspect-[1863/1329] rounded-md bg-white border border-light-outline-variant overflow-hidden select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
-      <div id="cal-track" class="absolute inset-0 flex">${slides}</div>
+      <div id="cal-track" class="absolute inset-0" style="perspective:2200px">${slides}</div>
+      <div aria-hidden="true" class="absolute inset-y-0 left-0 w-3 z-[90] pointer-events-none" style="background:linear-gradient(to right,rgba(0,0,0,.14),rgba(0,0,0,0))"></div>
       ${navBtn('cal-prev', 'left', 'Bulan sebelumnya', 'chevron_left')}${navBtn('cal-next', 'right', 'Bulan berikutnya', 'chevron_right')}
     </div>
     <div id="cal-chips" role="tablist" aria-label="Pilih bulan" class="shrink-0 flex flex-wrap items-center justify-center gap-1"></div></article>`;
 
   const stage = $('#cal-stage'), track = $('#cal-track');
+  const pg = [...track.children];
   const chips = () => CAL_MONTHS.map((m, n) => `<button type="button" role="tab" aria-selected="${n === i}" data-go="${n}" class="px-2.5 py-1 rounded font-label text-label-md transition-colors duration-state-change ${n === i ? 'bg-light-primary-container text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-secondary-container'}">${m.slice(0, 3)}</button>`).join('');
-  const upd = (anim = true) => {
-    track.style.transition = anim && !still ? 'transform 450ms cubic-bezier(0.2, 0, 0, 1)' : 'none';
-    track.style.transform = `translateX(-${i * 100}%)`;
+  const ui = () => {
     $('#cal-label').textContent = `${CAL_MONTHS[i]} ${CAL_YEAR} • ${i + 1}/${N}`;
     $('#cal-prev').disabled = i === 0; $('#cal-next').disabled = i === N - 1;
     $('#cal-chips').innerHTML = chips();
-    [...track.children].forEach((sl, n) => sl.setAttribute('aria-hidden', String(n !== i)));
+    pg.forEach((sl, n) => sl.setAttribute('aria-hidden', String(n !== i)));
     state.calIdx = i;
   };
-  const go = (n) => { i = Math.max(0, Math.min(N - 1, n)); upd(); };
 
-  // Geser dengan jari / mouse
+  // Sudut lembar: 0 = terbuka rata, -180 = sudah dibalik ke kiri
+  const ang = pg.map((_, n) => (n < i ? -180 : 0));
+  const paint = (n, d) => {
+    ang[n] = d;
+    const el = pg[n];
+    el.style.transform = `rotateY(${d}deg)`;
+    el.querySelector('.sh').style.opacity = Math.max(0, Math.sin(-d * Math.PI / 180)) * 0.6; // bayangan lipatan
+    if (pg[n + 1]) pg[n + 1].querySelector('.un').style.opacity = 0.3 * (1 + d / 180);        // lembar di bawah ikut menggelap
+  };
+  const tween = (n, from, to, ms) => new Promise((res) => {
+    if (still || ms <= 0) { paint(n, to); return res(); }
+    const t0 = performance.now();
+    const f = (t) => {
+      const p = Math.min(1, (t - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      paint(n, from + (to - from) * e);
+      p < 1 ? requestAnimationFrame(f) : res();
+    };
+    requestAnimationFrame(f);
+  });
+  pg.forEach((_, n) => paint(n, ang[n]));
+  ui();
+
+  let busy = false, target = i;
+  const run = async () => {
+    if (busy) return; busy = true;
+    while (i !== target) {
+      const ms = Math.abs(target - i) > 1 ? 260 : 850; // lompat jauh: lembar dibalik beruntun dengan cepat
+      if (target > i) { const k = i++; ui(); await tween(k, ang[k], -180, ms); }
+      else { const k = --i; ui(); await tween(k, ang[k], 0, ms); }
+    }
+    busy = false;
+  };
+  const go = (n) => { target = Math.max(0, Math.min(N - 1, n)); run(); };
+
+  // Tarik lembar dengan jari / mouse
   let x0 = null, dx = 0;
-  stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; x0 = e.clientX; dx = 0; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointerdown', (e) => { if (busy || e.target.closest('button')) return; x0 = e.clientX; dx = 0; stage.setPointerCapture(e.pointerId); });
   stage.addEventListener('pointermove', (e) => {
     if (x0 == null) return;
     dx = e.clientX - x0;
-    if ((i === 0 && dx > 0) || (i === N - 1 && dx < 0)) dx /= 3; // tahan di ujung
-    track.style.transition = 'none'; track.style.transform = `translateX(calc(-${i * 100}% + ${dx}px))`;
+    const w = stage.clientWidth, a = Math.max(-180, Math.min(180, dx / w * 180));
+    if (i < N - 1) paint(i, a < 0 ? a : 0);
+    if (i > 0) paint(i - 1, a > 0 ? a - 180 : -180);
   });
-  const end = () => {
+  const end = async () => {
     if (x0 == null) return;
     const w = stage.clientWidth, d = dx; x0 = null; dx = 0;
-    if (d < -w * 0.15) go(i + 1); else if (d > w * 0.15) go(i - 1); else upd();
+    busy = true;
+    if (d < -w * 0.15 && i < N - 1) { const k = i++; ui(); await tween(k, ang[k], -180, 450); }
+    else if (d > w * 0.15 && i > 0) { const k = --i; ui(); await tween(k, ang[k], 0, 450); }
+    else { // batal: kembalikan lembar
+      if (i < N - 1) await tween(i, ang[i], 0, 300);
+      if (i > 0) await tween(i - 1, ang[i - 1], -180, 300);
+    }
+    busy = false; target = i;
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
 
@@ -843,7 +893,6 @@ async function viewCalendar() {
     el.addEventListener('click', close); document.addEventListener('keydown', onEsc);
     document.body.appendChild(el); el.querySelector('button').focus();
   };
-  upd(false);
 }
 
 /* ---------- Router ---------- */
