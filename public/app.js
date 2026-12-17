@@ -216,7 +216,7 @@ function targetItem(t, actions, slide) {
 }
 
 /* ---------- Shell ---------- */
-const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes']];
+const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['transactions', 'Transactions', 'receipt_long'], ['target', 'Target', 'track_changes'], ['calendar', 'Calendar', 'calendar_month']];
 const navLink = (k, l, i, on) => `<a href="#${k}" ${on ? 'aria-current="page"' : ''} class="flex items-center gap-gutter-sm px-3 py-2.5 rounded transition-colors duration-state-change ease-state-change ${on ? 'bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-body text-body-md'}">${ico(i, 20, on)}<span>${l}</span></a>`;
 
 // Menu bawah "Magnetic Dock": kotak putih meluncur (melar) mengikuti menu aktif, item aktif terangkat.
@@ -289,7 +289,7 @@ function shell(active) {
       </div>
     </aside>
     <main class="${hasBanner ? 'max-lg:-mt-5 max-lg:rounded-t-3xl max-lg:relative max-lg:z-10 max-lg:bg-light-surface ' + 'max-lg:!pt-2 max-lg:!px-1.5' : ''} flex-1 min-w-0 ${fit ? (active === 'dashboard' ? 'mfit ' : '') + 'min-h-0 overflow-hidden p-3 gap-2' : 'p-gutter-md pb-24 gap-gutter-md'} lg:p-gutter-lg lg:gap-gutter-md flex flex-col lg:overflow-y-auto">
-      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 hidden lg:flex flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
+      <section aria-label="Pencarian dan aksi cepat" class="relative rounded-lg overflow-hidden border border-light-outline-variant min-h-[112px] lg:min-h-[150px] lg:aspect-[4/1] lg:max-h-[320px] shrink-0 hidden ${active === 'calendar' ? '' : 'lg:flex'} flex-col justify-end p-3 lg:p-gutter-md bg-light-surface-container-low">
         <img src="/assets/hero.jpg" alt="Ilustrasi keluarga di depan rumah impian" class="absolute inset-0 w-full h-full object-cover" style="object-position:center 70%">
         <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-col gap-gutter-sm lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-gutter-md">
@@ -770,8 +770,84 @@ function viewAuth(mode = 'login') {
   });
 }
 
+/* ---------- Calendar ---------- */
+const CAL_YEAR = 2027;
+const CAL_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+async function viewCalendar() {
+  shell('calendar');
+  const N = CAL_MONTHS.length;
+  let i = state.calIdx ?? (new Date().getFullYear() === CAL_YEAR ? new Date().getMonth() : 0); // bulan berjalan bila tahunnya sama
+  const src = (n) => `/assets/calendar/${String(n + 1).padStart(2, '0')}.webp`;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slides = CAL_MONTHS.map((m, n) => `<div role="group" aria-roledescription="slide" aria-label="${m} ${CAL_YEAR}, ${n + 1} dari ${N}" class="w-full h-full shrink-0 flex items-center justify-center p-2 lg:p-3"><img src="${src(n)}" alt="Kalender ${m} ${CAL_YEAR}" width="1863" height="1329" ${Math.abs(n - i) > 1 ? 'loading="lazy"' : ''} draggable="false" class="max-w-full max-h-full object-contain"></div>`).join('');
+  const navBtn = (id, side, label, icon) => `<button type="button" id="${id}" aria-label="${label}" class="absolute ${side}-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/90 border border-light-outline-variant shadow-sm flex items-center justify-center text-light-on-surface hover:bg-light-secondary-container disabled:opacity-0 disabled:pointer-events-none transition-colors duration-state-change">${ico(icon, 24)}</button>`;
+  $('#view').innerHTML = `<article class="${CARD} flex flex-col gap-gutter-md flex-1 min-h-0">
+    <header class="flex items-center justify-between gap-gutter-sm shrink-0">
+      <div class="min-w-0"><h1 class="font-headline text-headline-md">Calendar ${CAL_YEAR}</h1><p id="cal-label" aria-live="polite" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></p></div>
+      <button type="button" id="cal-zoom" class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('zoom_in', 18)}Perbesar</button>
+    </header>
+    <div id="cal-stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Kalender ${CAL_YEAR}" style="touch-action:pan-y" class="relative flex-1 min-h-0 max-lg:flex-none max-lg:aspect-[1863/1329] rounded-md bg-white border border-light-outline-variant overflow-hidden select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+      <div id="cal-track" class="absolute inset-0 flex">${slides}</div>
+      ${navBtn('cal-prev', 'left', 'Bulan sebelumnya', 'chevron_left')}${navBtn('cal-next', 'right', 'Bulan berikutnya', 'chevron_right')}
+    </div>
+    <div id="cal-chips" role="tablist" aria-label="Pilih bulan" class="shrink-0 flex flex-wrap items-center justify-center gap-1"></div></article>`;
+
+  const stage = $('#cal-stage'), track = $('#cal-track');
+  const chips = () => CAL_MONTHS.map((m, n) => `<button type="button" role="tab" aria-selected="${n === i}" data-go="${n}" class="px-2.5 py-1 rounded font-label text-label-md transition-colors duration-state-change ${n === i ? 'bg-light-primary-container text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-secondary-container'}">${m.slice(0, 3)}</button>`).join('');
+  const upd = (anim = true) => {
+    track.style.transition = anim && !still ? 'transform 450ms cubic-bezier(0.2, 0, 0, 1)' : 'none';
+    track.style.transform = `translateX(-${i * 100}%)`;
+    $('#cal-label').textContent = `${CAL_MONTHS[i]} ${CAL_YEAR} • ${i + 1}/${N}`;
+    $('#cal-prev').disabled = i === 0; $('#cal-next').disabled = i === N - 1;
+    $('#cal-chips').innerHTML = chips();
+    [...track.children].forEach((sl, n) => sl.setAttribute('aria-hidden', String(n !== i)));
+    state.calIdx = i;
+  };
+  const go = (n) => { i = Math.max(0, Math.min(N - 1, n)); upd(); };
+
+  // Geser dengan jari / mouse
+  let x0 = null, dx = 0;
+  stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; x0 = e.clientX; dx = 0; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', (e) => {
+    if (x0 == null) return;
+    dx = e.clientX - x0;
+    if ((i === 0 && dx > 0) || (i === N - 1 && dx < 0)) dx /= 3; // tahan di ujung
+    track.style.transition = 'none'; track.style.transform = `translateX(calc(-${i * 100}% + ${dx}px))`;
+  });
+  const end = () => {
+    if (x0 == null) return;
+    const w = stage.clientWidth, d = dx; x0 = null; dx = 0;
+    if (d < -w * 0.15) go(i + 1); else if (d > w * 0.15) go(i - 1); else upd();
+  };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+
+  $('#cal-prev').onclick = () => go(i - 1);
+  $('#cal-next').onclick = () => go(i + 1);
+  $('#cal-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
+  const onKey = (e) => { // panah kiri/kanan; berhenti sendiri saat halaman berganti
+    if (!document.body.contains(stage)) { document.removeEventListener('keydown', onKey); return; }
+    if (e.target.matches?.('input, textarea, select') || e.metaKey || e.ctrlKey) return;
+    if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === 'ArrowRight') go(i + 1);
+  };
+  document.addEventListener('keydown', onKey);
+
+  // Perbesar (layar penuh)
+  $('#cal-zoom').onclick = () => {
+    const el = document.createElement('div');
+    el.className = 'fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-6';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Kalender ${CAL_MONTHS[i]} ${CAL_YEAR}`);
+    el.innerHTML = `<img src="${src(i)}" alt="Kalender ${CAL_MONTHS[i]} ${CAL_YEAR}" class="max-w-full max-h-full object-contain rounded bg-white"><button type="button" aria-label="Tutup" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-white/90 text-light-on-surface flex items-center justify-center">${ico('close', 22)}</button>`;
+    const close = () => { el.remove(); document.removeEventListener('keydown', onEsc); };
+    const onEsc = (e) => e.key === 'Escape' && close();
+    el.addEventListener('click', close); document.addEventListener('keydown', onEsc);
+    document.body.appendChild(el); el.querySelector('button').focus();
+  };
+  upd(false);
+}
+
 /* ---------- Router ---------- */
-const VIEWS = { dashboard: viewDashboard, transactions: viewTransactions, target: viewTarget, pengaturan: viewSettings };
+const VIEWS = { dashboard: viewDashboard, transactions: viewTransactions, target: viewTarget, calendar: viewCalendar, pengaturan: viewSettings };
 async function route() {
   if (!state.user) return viewAuth();
   const [name, qs] = location.hash.slice(1).split('?');
