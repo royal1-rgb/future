@@ -785,7 +785,6 @@ async function viewCalendar() {
   shell('calendar');
   const N = CAL_MONTHS.length, TOTAL = N + 2;               // sampul depan + 12 bulan + sampul belakang
   const RATIO = 1863 / 1329;
-  const mq = matchMedia('(min-width: 1024px)');
   const src = (n) => `/assets/calendar/${String(n + 1).padStart(2, '0')}.webp`;
   const monthPage = (n) => n + 2;                            // halaman ke-2 = Januari
   let page = state.calPage ?? (new Date().getFullYear() === CAL_YEAR ? monthPage(new Date().getMonth()) : 1);
@@ -804,7 +803,7 @@ async function viewCalendar() {
       <button type="button" id="cal-zoom" class="${BTN_S} !py-1.5 !px-3 !text-label-md">${ico('zoom_in', 18)}Perbesar</button>
     </header>
     <div id="cal-stage" tabindex="0" role="region" aria-roledescription="buku kalender" aria-label="Kalender ${CAL_YEAR}" class="relative flex-1 min-h-0 max-lg:flex-none max-lg:aspect-[1863/1329] rounded-md bg-light-surface-container-low flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
-      <div id="cal-holder" class="w-full" style="height:10px"><div id="cal-book">${pages}</div></div>
+      <div id="cal-holder" style="height:10px;margin:0 auto"><div id="cal-book">${pages}</div></div>
       ${navBtn('cal-prev', 'left', 'Halaman sebelumnya', 'chevron_left')}${navBtn('cal-next', 'right', 'Halaman berikutnya', 'chevron_right')}
     </div>
     <div id="cal-chips" role="tablist" aria-label="Pilih bulan" class="shrink-0 flex flex-wrap items-center justify-center gap-1"></div></article>`;
@@ -830,17 +829,16 @@ async function viewCalendar() {
   if (!document.body.contains(stage)) return;                // pindah menu selagi memuat
 
   const dims = () => {
-    const wide = mq.matches, cw = stage.clientWidth - 16, ch = stage.clientHeight - 16;
-    const k = wide ? 2 : 1;
-    const h = Math.max(60, Math.min(ch, cw / (k * RATIO)));
-    return { wide, w: Math.floor(h * RATIO * k), h: Math.floor(h) };
+    const cw = stage.clientWidth - 16, ch = stage.clientHeight - 16;   // selalu 1 bulan per halaman
+    const h = Math.max(60, Math.min(ch, cw / RATIO));
+    return { w: Math.floor(h * RATIO), h: Math.floor(h) };
   };
   const holder = $('#cal-holder'), el = $('#cal-book');
   const d0 = dims();
-  holder.style.height = d0.h + 'px';
+  holder.style.height = d0.h + 'px'; holder.style.width = d0.w + 'px';
   const book = jq(el).turn({
-    width: d0.w, height: d0.h, display: d0.wide ? 'double' : 'single',
-    page, autoCenter: true, gradients: true, acceleration: true, duration: 900,
+    width: d0.w, height: d0.h, display: 'single',
+    page, autoCenter: false, gradients: true, acceleration: true, duration: 900,
     elevation: 60,
   });
   book.bind('turned', (_e, _p, v) => ui(v));
@@ -849,9 +847,7 @@ async function viewCalendar() {
   const fit = () => {
     if (!document.body.contains(stage)) { ro.disconnect(); return; }
     const d = dims();
-    holder.style.height = d.h + 'px';
-    const mode = d.wide ? 'double' : 'single';
-    if (book.turn('display') !== mode) { const p = book.turn('page'); book.turn('display', mode); book.turn('page', p); }
+    holder.style.height = d.h + 'px'; holder.style.width = d.w + 'px';
     book.turn('size', d.w, d.h);
     ui(book.turn('view'));
   };
